@@ -54,9 +54,50 @@
     persistFriends();
   }
 
+  function loadFriendChats() {
+    try {
+      const raw = JSON.parse(localStorage.getItem('sl_friend_chats') || '{}');
+      return raw && typeof raw === 'object' ? raw : {};
+    } catch (_) {
+      return {};
+    }
+  }
+  let friendChats = loadFriendChats(); // { [friendUid]: Array<msgData> }
+
+  function persistFriendChats() {
+    try { localStorage.setItem('sl_friend_chats', JSON.stringify(friendChats)); } catch (_) {}
+  }
+
+  function saveMessageForFriend(partnerUid, msgData) {
+    if (!partnerUid || !getFriendById(partnerUid)) return;
+    if (!Array.isArray(friendChats[partnerUid])) friendChats[partnerUid] = [];
+    const list = friendChats[partnerUid];
+    const idx = list.findIndex((m) => m.id === msgData.id);
+    if (idx !== -1) {
+      list[idx] = { ...msgData };
+    } else {
+      list.push({ ...msgData });
+      if (list.length > 200) list.splice(0, list.length - 200);
+    }
+    persistFriendChats();
+  }
+
+  function snapshotCurrentChatToFriend(partnerUid) {
+    if (!partnerUid || !getFriendById(partnerUid)) return;
+    const all = [];
+    msgElements.forEach((entry, id) => {
+      all.push({ ...entry.data, id });
+    });
+    all.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    friendChats[partnerUid] = all.slice(-200);
+    persistFriendChats();
+  }
+
   function removeFriendById(id) {
     savedFriends = savedFriends.filter((f) => f.id !== id);
+    delete friendChats[id];
     persistFriends();
+    persistFriendChats();
     renderFriendsList();
   }
 
@@ -545,6 +586,7 @@
     }
     const { mode, partnerUid } = pendingFriendAction;
     upsertFriend(partnerUid, name);
+    snapshotCurrentChatToFriend(partnerUid);
     closeFriendNamePrompt();
 
     if (mode === 'send') {
@@ -595,9 +637,13 @@
       const nameEl = document.createElement('div');
       nameEl.className = 'friend-name';
       nameEl.textContent = f.name;
+      const history = friendChats[f.id] || [];
+      const lastMsg = history.length > 0 ? history[history.length - 1] : null;
       const subEl = document.createElement('div');
-      subEl.className = 'friend-sub';
-      subEl.textContent = online ? 'Online now' : 'Offline';
+      subEl.className = lastMsg ? 'friend-last-msg' : 'friend-sub';
+      subEl.textContent = lastMsg
+        ? (lastMsg.deleted ? 'Message unsent' : `${lastMsg.from === myUid ? 'You: ' : ''}${lastMsg.text}`)
+        : (online ? 'Online now' : 'Offline');
       meta.appendChild(nameEl);
       meta.appendChild(subEl);
       info.appendChild(dot);
@@ -608,9 +654,8 @@
       const chatBtn = document.createElement('button');
       chatBtn.type = 'button';
       chatBtn.className = online ? 'btn-accept-sm' : 'btn-outline-sm';
-      chatBtn.textContent = 'Chat';
-      chatBtn.disabled = !online;
-      chatBtn.addEventListener('click', () => startDirectFriendChat(f));
+      chatBtn.textContent = online ? 'Chat' : 'History';
+      chatBtn.addEventListener('click', () => startDirectFriendChat(f, online));
 
       const removeBtn = document.createElement('button');
       removeBtn.type = 'button';
@@ -628,12 +673,37 @@
     });
   }
 
-  async function startDirectFriendChat(friend) {
+  function loadSavedHistoryIntoFeed(partnerUid) {
+    const history = friendChats[partnerUid];
+    if (!Array.isArray(history) || history.length === 0) return;
+    addSystemMessage('Previous messages (saved on your device)');
+    history.forEach((m) => {
+      if (m && m.id && (m.text || m.deleted)) {
+        addChatBubble(m.id, { ...m }, true);
+      }
+    });
+    scrollToBottom(true);
+  }
+
+  async function startDirectFriendChat(friend, isOnline) {
     friendsModal.classList.add('hidden');
     leaveQueue();
     cleanupRoom(true);
     clearMessages();
     showChatView();
+
+    if (!isOnline) {
+      chatState = 'ended';
+      currentPartnerUid = friend.id;
+      reportBtn.classList.add('hidden');
+      setComposerEnabled(false);
+      setStatus('ended', friend.name, 'Offline • Saved conversation');
+      loadSavedHistoryIntoFeed(friend.id);
+      if ((friendChats[friend.id] || []).length === 0) {
+        addSystemMessage(`${friend.name} is offline right now. No saved messages yet.`);
+      }
+      return;
+    }
 
     const roomId = 'fr_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
     const roomRef = db.ref(`rooms/${roomId}`);
@@ -652,7 +722,7 @@
     });
 
     joinRoom(roomId, friend.id, selectedRegion, []);
-    addSystemMessage(`Invite sent to ${friend.name}. Say hi when they join!`);
+    addSystemMessage(`Invite sent to ${friend.name}.`);
   }
 
   friendsBtn.addEventListener('click', () => {
@@ -1149,7 +1219,7 @@
     bubble.appendChild(textEl);
   }
 
-  function addChatBubble(msgId, msgData) {
+  function addChatBubble(msgId, msgData, isHistory = false) {
     if (msgElements.has(msgId)) return;
     const isMe = msgData.from === myUid;
     const sender = isMe ? 'me' : 'stranger';
@@ -1215,9 +1285,13 @@
 
     msgElements.set(msgId, { row, bubble, reactionsEl, receiptEl, editedEl, data: msgData });
 
-    if (!msgData.deleted) {
+    if (!msgData.deleted && !isHistory) {
       totalMsgCount++;
       maybeUnlockAddFriend();
+    }
+
+    if (!isHistory && currentPartnerUid && getFriendById(currentPartnerUid)) {
+      saveMessageForFriend(currentPartnerUid, { ...msgData, id: msgId });
     }
 
     transcript.push({ id: msgId, from: msgData.from, text: msgData.text, ts: msgData.ts, deleted: Boolean(msgData.deleted) });
@@ -1532,7 +1606,12 @@
       savedPartner ? savedPartner.name : 'Connected with a stranger',
       savedPartner ? 'Saved friend' : (sharedInterests.length > 0 ? `Shared: ${sharedInterests.join(', ')}` : `Region: ${regionLabel}`)
     );
-    addSystemMessage('Connected on StrangerLink. Tap any message to reply, react, edit or unsend.');
+    if (savedPartner) {
+      loadSavedHistoryIntoFeed(partnerUid);
+      addSystemMessage(`Connected with ${savedPartner.name}.`);
+    } else {
+      addSystemMessage('Connected on StrangerLink. Tap any message to reply, react, edit or unsend.');
+    }
     if (sharedInterests.length > 0) {
       addSystemMessage(`You both like: ${sharedInterests.join(', ')}`);
     }
@@ -1571,6 +1650,7 @@
 
       if (m.deleted) {
         applyUnsentToUi(id, m.from === myUid);
+        if (currentPartnerUid) saveMessageForFriend(currentPartnerUid, { ...entry.data, id });
         return;
       }
 
@@ -1585,6 +1665,7 @@
       }
 
       renderReactions(entry.reactionsEl, m.reactions, id);
+      if (currentPartnerUid) saveMessageForFriend(currentPartnerUid, { ...entry.data, id });
       if (newCount > prevCount) playSound('react');
     };
     msgRef.on('child_changed', onMsgChanged);
