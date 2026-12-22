@@ -2,7 +2,7 @@
   'use strict';
 
   // ============================================================
-  // FIREBASE REALTIME DATABASE CONFIG (NO CARD, FOREVER FREE)
+  // FIREBASE REALTIME DATABASE CONFIG
   // ============================================================
   const firebaseConfig = {
     databaseURL: 'https://codestitcher-strangers-default-rtdb.asia-southeast1.firebasedatabase.app'
@@ -11,14 +11,31 @@
   firebase.initializeApp(firebaseConfig);
   const db = firebase.database();
 
-  // Ephemeral random session ID (stored in memory only — no login!)
   const myUid = 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
   const blockedUids = new Set();
 
-  // Refs
   const presenceRef = db.ref(`presence/${myUid}`);
   const allPresenceRef = db.ref('presence');
   const myInviteRef = db.ref(`invites/${myUid}`);
+
+  // ============================================================
+  // ICEBREAKERS (MIX OF ENGLISH & BANGLISH)
+  // ============================================================
+  const ICEBREAKERS = [
+    "If you could travel anywhere right now, where would you go?",
+    "Cha naki coffee — kon ta beshi pochondo?",
+    "What's the last movie or series you actually loved?",
+    "Night owl naki early bird?",
+    "What's one random fun fact about yourself?",
+    "Ei muhurte ki korteso — kaj, porashona, naki chill?",
+    "If you could learn one skill instantly, what would it be?",
+    "Favorite rainy day song konta?",
+    "What's the best food you've eaten recently?",
+    "PC gaming, mobile gaming, naki outdoor sports?",
+    "One unpopular opinion you genuinely believe?",
+    "What's something that always puts you in a good mood?"
+  ];
+  let lastIcebreakerIdx = -1;
 
   // ============================================================
   // SAFETY & MODERATION FILTER
@@ -65,10 +82,15 @@
   let searchStartedAt = 0;
   let isMatching = false;
 
+  // Chat transcript for client-side Save (.txt)
+  let transcript = [];
+  let chatTimerInterval = null;
+  let chatConnectedAt = 0;
+
   // Reply & Action Popover state
-  let replyingTo = null; // { id, from, text }
-  let activeActionMsg = null; // { id, from, text, reactions }
-  const msgElements = new Map(); // msgId -> { row, reactionsEl, data }
+  let replyingTo = null;
+  let activeActionMsg = null;
+  const msgElements = new Map(); // msgId -> { row, bubble, textEl, reactionsEl, seenEl, data }
 
   let skipConfirmPending = false;
   let skipConfirmTimer = null;
@@ -78,9 +100,14 @@
   let lastSentAt = 0;
   let soundEnabled = true;
   let audioCtx = null;
+  let toastTimer = null;
 
   // Elements
   const onlineCountEl = document.getElementById('online-count');
+  const themeToggleBtn = document.getElementById('theme-toggle');
+  const themeIconMoon = document.getElementById('theme-icon-moon');
+  const themeIconSun = document.getElementById('theme-icon-sun');
+  const metaThemeColor = document.getElementById('meta-theme-color');
   const soundToggleBtn = document.getElementById('sound-toggle');
   const soundIconOn = document.getElementById('sound-icon-on');
   const soundIconOff = document.getElementById('sound-icon-off');
@@ -100,33 +127,71 @@
   const chatStatusDot = document.getElementById('chat-status-dot');
   const chatStatusTitle = document.getElementById('chat-status-title');
   const chatStatusSub = document.getElementById('chat-status-sub');
+  const chatTimerEl = document.getElementById('chat-timer');
+  const saveChatBtn = document.getElementById('save-chat-btn');
   const reportBtn = document.getElementById('report-btn');
   const endBtn = document.getElementById('end-btn');
   const chatMessages = document.getElementById('chat-messages');
+  const scrollBottomBtn = document.getElementById('scroll-bottom-btn');
   const typingIndicator = document.getElementById('typing-indicator');
   const chatForm = document.getElementById('chat-form');
   const skipBtn = document.getElementById('skip-btn');
+  const icebreakerBtn = document.getElementById('icebreaker-btn');
   const messageInput = document.getElementById('message-input');
   const sendBtn = document.getElementById('send-btn');
 
-  // Reply Preview
   const replyPreview = document.getElementById('reply-preview');
   const replyPreviewSender = document.getElementById('reply-preview-sender');
   const replyPreviewText = document.getElementById('reply-preview-text');
   const replyCancelBtn = document.getElementById('reply-cancel');
 
-  // Action Popover
   const actionBackdrop = document.getElementById('msg-action-backdrop');
   const actionPopover = document.getElementById('msg-action-popover');
   const actionReplyBtn = document.getElementById('action-reply-btn');
+  const actionCopyBtn = document.getElementById('action-copy-btn');
+  const actionUnsendBtn = document.getElementById('action-unsend-btn');
 
-  // Modals
+  const toastEl = document.getElementById('sl-toast');
+
   const reportModal = document.getElementById('report-modal');
   const reportCancel = document.getElementById('report-cancel');
   const reportSubmit = document.getElementById('report-submit');
   const safetyBtn = document.getElementById('safety-btn');
   const safetyModal = document.getElementById('safety-modal');
   const safetyClose = document.getElementById('safety-close');
+
+  // ============================================================
+  // THEME (LIGHT WHITE / AMOLED DARK)
+  // ============================================================
+  function applyTheme(theme) {
+    const isDark = theme === 'dark';
+    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+    themeIconMoon.classList.toggle('hidden', isDark);
+    themeIconSun.classList.toggle('hidden', !isDark);
+    themeToggleBtn.title = isDark ? 'Light Mode' : 'Dark Mode';
+    if (metaThemeColor) metaThemeColor.setAttribute('content', isDark ? '#000000' : '#FFFFFF');
+    try { localStorage.setItem('sl_theme', theme); } catch (_) {}
+  }
+
+  const savedTheme = (() => {
+    try { return localStorage.getItem('sl_theme') || 'light'; } catch (_) { return 'light'; }
+  })();
+  applyTheme(savedTheme);
+
+  themeToggleBtn.addEventListener('click', () => {
+    const cur = document.documentElement.getAttribute('data-theme');
+    applyTheme(cur === 'dark' ? 'light' : 'dark');
+  });
+
+  // ============================================================
+  // TOAST HELPER
+  // ============================================================
+  function showToast(text) {
+    toastEl.textContent = text;
+    toastEl.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 1800);
+  }
 
   // ============================================================
   // PREMIUM PROCEDURAL WEB AUDIO SOUND ENGINE
@@ -157,7 +222,6 @@
     gain.gain.setValueAtTime(0.0001, startTime);
     gain.gain.linearRampToValueAtTime(volume, startTime + Math.min(0.012, duration * 0.25));
     gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
-
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(startTime);
@@ -170,27 +234,21 @@
     const now = ctx.currentTime;
 
     if (kind === 'match') {
-      // Warm ascending harmonic chime (G5 -> C6)
       playTone(ctx, { type: 'sine', startFreq: 784, startTime: now, duration: 0.22, volume: 0.075 });
       playTone(ctx, { type: 'triangle', startFreq: 1046.5, startTime: now + 0.08, duration: 0.28, volume: 0.055 });
     } else if (kind === 'send') {
-      // Crisp minimalist upward soft pop
       playTone(ctx, { type: 'sine', startFreq: 420, endFreq: 680, startTime: now, duration: 0.085, volume: 0.055 });
     } else if (kind === 'receive') {
-      // Soft glassy double-harmonic arrival note (E5 + subtle B5)
       playTone(ctx, { type: 'sine', startFreq: 659.25, endFreq: 620, startTime: now, duration: 0.16, volume: 0.07 });
       playTone(ctx, { type: 'sine', startFreq: 987.77, startTime: now + 0.035, duration: 0.18, volume: 0.03 });
     } else if (kind === 'typing') {
-      // Ultra-subtle tactile tick (throttled every 1.4s)
       const ms = Date.now();
       if (ms - lastTypingSoundAt < 1400) return;
       lastTypingSoundAt = ms;
       playTone(ctx, { type: 'sine', startFreq: 320, endFreq: 240, startTime: now, duration: 0.04, volume: 0.022 });
     } else if (kind === 'react') {
-      // Playful crisp bubble blip
       playTone(ctx, { type: 'sine', startFreq: 520, endFreq: 880, startTime: now, duration: 0.09, volume: 0.055 });
     } else if (kind === 'end') {
-      // Gentle descending close tone
       playTone(ctx, { type: 'sine', startFreq: 440, endFreq: 310, startTime: now, duration: 0.2, volume: 0.05 });
     }
   }
@@ -204,11 +262,11 @@
   });
 
   // ============================================================
-  // PRESENCE (ACCURATE LIVE ONLINE COUNTER WITH HEARTBEAT TTL)
+  // PRESENCE (ACCURATE HEARTBEAT TTL)
   // ============================================================
-  const PRESENCE_TTL_MS = 45000;      // Count as online if seen within 45s
-  const PRESENCE_STALE_MS = 60000;    // Clean up ghost entries older than 60s
-  const HEARTBEAT_MS = 15000;         // Refresh my timestamp every 15s
+  const PRESENCE_TTL_MS = 45000;
+  const PRESENCE_STALE_MS = 60000;
+  const HEARTBEAT_MS = 15000;
   let latestPresenceSnap = null;
 
   function sendHeartbeat() {
@@ -232,7 +290,6 @@
       if (child.key === myUid || (ts > 0 && age < PRESENCE_TTL_MS)) {
         activeCount++;
       } else if (ts > 0 && age > PRESENCE_STALE_MS) {
-        // Prune stale ghost session cleanly
         db.ref(`presence/${child.key}`).remove().catch(() => {});
       }
     });
@@ -257,12 +314,11 @@
     refreshOnlineCount();
   });
 
-  // Also clear presence instantly when tab closes or switches away on mobile
   window.addEventListener('pagehide', () => {
     try { presenceRef.remove(); } catch (_) {}
   });
 
-  // Listen for incoming match invites
+  // Incoming match invite
   myInviteRef.on('value', (snap) => {
     if (!snap.exists()) return;
     const invite = snap.val();
@@ -275,6 +331,28 @@
     leaveQueue();
     joinRoom(invite.roomId, invite.from, invite.region, invite.sharedInterests || []);
   });
+
+  // ============================================================
+  // CHAT DURATION TIMER
+  // ============================================================
+  function startChatTimer() {
+    stopChatTimer();
+    chatConnectedAt = Date.now();
+    chatTimerEl.textContent = '00:00';
+    chatTimerEl.classList.remove('hidden');
+    chatTimerInterval = setInterval(() => {
+      const secs = Math.floor((Date.now() - chatConnectedAt) / 1000);
+      const m = String(Math.floor(secs / 60)).padStart(2, '0');
+      const s = String(secs % 60).padStart(2, '0');
+      chatTimerEl.textContent = `${m}:${s}`;
+    }, 1000);
+  }
+
+  function stopChatTimer() {
+    clearInterval(chatTimerInterval);
+    chatTimerInterval = null;
+    chatTimerEl.classList.add('hidden');
+  }
 
   // Region selection
   function setRegion(region) {
@@ -333,6 +411,7 @@
   // View helpers
   function showLobby() {
     chatState = 'lobby';
+    stopChatTimer();
     resetSkipConfirm();
     clearReply();
     closeActionPopover();
@@ -357,19 +436,38 @@
   function setComposerEnabled(enabled) {
     messageInput.disabled = !enabled;
     sendBtn.disabled = !enabled;
+    icebreakerBtn.disabled = !enabled;
     if (enabled) messageInput.focus();
   }
 
   function clearMessages() {
     chatMessages.innerHTML = '';
     msgElements.clear();
+    transcript = [];
+    saveChatBtn.classList.add('hidden');
+    scrollBottomBtn.classList.add('hidden');
     clearReply();
     closeActionPopover();
   }
 
-  function scrollToBottom() {
-    chatMessages.scrollTop = chatMessages.scrollHeight;
+  function isNearBottom() {
+    return chatMessages.scrollHeight - chatMessages.scrollTop - chatMessages.clientHeight < 120;
   }
+
+  function scrollToBottom(force = false) {
+    if (force || isNearBottom()) {
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+      scrollBottomBtn.classList.add('hidden');
+    } else {
+      scrollBottomBtn.classList.remove('hidden');
+    }
+  }
+
+  chatMessages.addEventListener('scroll', () => {
+    scrollBottomBtn.classList.toggle('hidden', isNearBottom());
+  });
+
+  scrollBottomBtn.addEventListener('click', () => scrollToBottom(true));
 
   function formatTime(ts) {
     const d = new Date(ts || Date.now());
@@ -381,11 +479,47 @@
     el.className = `system-msg ${type}`.trim();
     el.textContent = text;
     chatMessages.appendChild(el);
-    scrollToBottom();
+    scrollToBottom(true);
   }
 
   // ============================================================
-  // REPLY & REACTION POPOVER
+  // SAVE CHAT TRANSCRIPT (.TXT, CLIENT-SIDE ONLY)
+  // ============================================================
+  saveChatBtn.addEventListener('click', () => {
+    if (transcript.length === 0) return;
+    const lines = [
+      'StrangerLink — Chat Transcript',
+      '================================',
+      ...transcript.map((item) => `[${formatTime(item.ts)}] ${item.from === myUid ? 'You' : 'Stranger'}: ${item.unsent ? '(message unsent)' : item.text}`),
+      '',
+      'Saved locally on your device.'
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `strangerlink-${Date.now()}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast('Chat saved as .txt');
+  });
+
+  // ============================================================
+  // ICEBREAKER BUTTON
+  // ============================================================
+  icebreakerBtn.addEventListener('click', () => {
+    if (chatState !== 'connected') return;
+    let idx = Math.floor(Math.random() * ICEBREAKERS.length);
+    if (idx === lastIcebreakerIdx) idx = (idx + 1) % ICEBREAKERS.length;
+    lastIcebreakerIdx = idx;
+    messageInput.value = ICEBREAKERS[idx];
+    messageInput.focus();
+  });
+
+  // ============================================================
+  // REPLY / REACT / COPY / UNSEND POPOVER
   // ============================================================
   function setReply(msg) {
     replyingTo = { id: msg.id, from: msg.from, text: msg.text };
@@ -404,14 +538,14 @@
   replyCancelBtn.addEventListener('click', clearReply);
 
   function openActionPopover(msgData, anchorEl) {
-    if (chatState !== 'connected') return;
+    if (chatState !== 'connected' || msgData.unsent) return;
     activeActionMsg = msgData;
+    actionUnsendBtn.classList.toggle('hidden', msgData.from !== myUid);
     actionBackdrop.classList.remove('hidden');
 
-    // Position neatly near the message bubble while staying inside viewport
     const rect = anchorEl.getBoundingClientRect();
-    const popW = 256;
-    const popH = 104;
+    const popW = 260;
+    const popH = msgData.from === myUid ? 186 : 146;
 
     let left = rect.left + rect.width / 2 - popW / 2;
     left = Math.max(12, Math.min(window.innerWidth - popW - 12, left));
@@ -423,11 +557,6 @@
 
     actionPopover.style.left = `${left}px`;
     actionPopover.style.top = `${top}px`;
-
-    // Haptic nudge on supported mobile devices
-    if (navigator.vibrate) {
-      try { navigator.vibrate(15); } catch (_) {}
-    }
   }
 
   function closeActionPopover() {
@@ -448,9 +577,29 @@
   });
 
   actionReplyBtn.addEventListener('click', () => {
-    if (activeActionMsg) {
-      setReply(activeActionMsg);
+    if (activeActionMsg) setReply(activeActionMsg);
+    closeActionPopover();
+  });
+
+  actionCopyBtn.addEventListener('click', async () => {
+    if (!activeActionMsg) return;
+    try {
+      await navigator.clipboard.writeText(activeActionMsg.text);
+      showToast('Copied to clipboard');
+    } catch (_) {
+      showToast('Could not copy');
     }
+    closeActionPopover();
+  });
+
+  actionUnsendBtn.addEventListener('click', () => {
+    if (!activeActionMsg || !currentRoomId || activeActionMsg.from !== myUid) return;
+    db.ref(`rooms/${currentRoomId}/messages/${activeActionMsg.id}`).update({
+      text: 'This message was unsent',
+      unsent: true,
+      reactions: null
+    }).catch(() => {});
+    showToast('Message unsent');
     closeActionPopover();
   });
 
@@ -501,10 +650,9 @@
     wrap.className = 'msg-bubble-wrap';
 
     const bubble = document.createElement('div');
-    bubble.className = 'msg-bubble';
+    bubble.className = `msg-bubble${msgData.unsent ? ' unsent' : ''}`;
 
-    // Optional quoted reply inside bubble
-    if (msgData.replyTo && msgData.replyTo.text) {
+    if (msgData.replyTo && msgData.replyTo.text && !msgData.unsent) {
       const quote = document.createElement('div');
       quote.className = 'reply-quote';
       const qSender = document.createElement('span');
@@ -518,36 +666,27 @@
       bubble.appendChild(quote);
     }
 
-    const bodyText = document.createElement('div');
-    bodyText.textContent = msgData.text; // XSS-safe
-    bubble.appendChild(bodyText);
+    const textEl = document.createElement('div');
+    textEl.textContent = msgData.text;
+    bubble.appendChild(textEl);
 
-    // Desktop hover trigger button (⋯)
-    const hoverBtn = document.createElement('button');
-    hoverBtn.type = 'button';
-    hoverBtn.className = 'msg-hover-trigger';
-    hoverBtn.setAttribute('aria-label', 'Message actions');
-    hoverBtn.textContent = '⋯';
-    hoverBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      openActionPopover(msgData, bubble);
-    });
-
-    // Single tap / click on bubble opens React & Reply popover (no native copy popup!)
     bubble.addEventListener('click', (e) => {
       if (chatState !== 'connected') return;
+      const latest = msgElements.get(msgId);
+      if (latest && latest.data.unsent) return;
       e.stopPropagation();
-      openActionPopover(msgData, bubble);
+      openActionPopover(latest ? latest.data : msgData, bubble);
     });
 
     bubble.addEventListener('contextmenu', (e) => {
       if (chatState !== 'connected') return;
+      const latest = msgElements.get(msgId);
+      if (latest && latest.data.unsent) return;
       e.preventDefault();
-      openActionPopover(msgData, bubble);
+      openActionPopover(latest ? latest.data : msgData, bubble);
     });
 
     wrap.appendChild(bubble);
-    wrap.appendChild(hoverBtn);
 
     const reactionsEl = document.createElement('div');
     reactionsEl.className = 'msg-reactions';
@@ -555,15 +694,28 @@
 
     const meta = document.createElement('div');
     meta.className = 'msg-meta';
-    meta.textContent = `${isMe ? 'You' : 'Stranger'} • ${formatTime(msgData.ts)}`;
+    const timeSpan = document.createElement('span');
+    timeSpan.textContent = `${isMe ? 'You' : 'Stranger'} • ${formatTime(msgData.ts)}`;
+    meta.appendChild(timeSpan);
+
+    let seenEl = null;
+    if (isMe) {
+      seenEl = document.createElement('span');
+      seenEl.className = `seen-tick${msgData.seen ? ' is-seen' : ''}`;
+      seenEl.textContent = msgData.seen ? '✓✓' : '✓';
+      meta.appendChild(seenEl);
+    }
 
     row.appendChild(wrap);
     row.appendChild(reactionsEl);
     row.appendChild(meta);
     chatMessages.appendChild(row);
 
-    msgElements.set(msgId, { row, reactionsEl, data: msgData });
-    scrollToBottom();
+    msgElements.set(msgId, { row, bubble, textEl, reactionsEl, seenEl, data: msgData });
+    transcript.push({ id: msgId, from: msgData.from, text: msgData.text, ts: msgData.ts, unsent: Boolean(msgData.unsent) });
+    if (transcript.length > 0) saveChatBtn.classList.remove('hidden');
+
+    scrollToBottom(isMe);
   }
 
   function resetSkipConfirm() {
@@ -598,6 +750,7 @@
   }
 
   function cleanupRoom(notifyEnd = false) {
+    stopChatTimer();
     roomListeners.forEach(({ ref, event, cb }) => {
       try { ref.off(event, cb); } catch (_) {}
     });
@@ -646,7 +799,6 @@
 
     if (!chosen) return;
 
-    // Deterministic tie-breaker: ONLY the user with the larger uid creates the room
     if (myUid < chosen.uid) {
       clearTimeout(searchRetryTimer);
       searchRetryTimer = setTimeout(() => {
@@ -706,6 +858,7 @@
     clearMessages();
     reportBtn.classList.remove('hidden');
     setComposerEnabled(true);
+    startChatTimer();
 
     const regionLabel = region === 'BD' ? 'Only Bangladesh' : 'Global';
     setStatus(
@@ -713,7 +866,7 @@
       'Connected with a stranger',
       sharedInterests.length > 0 ? `Shared: ${sharedInterests.join(', ')}` : `Region: ${regionLabel}`
     );
-    addSystemMessage("You're now chatting on StrangerLink. Say hi! (Tap any message to reply or react)");
+    addSystemMessage("Connected on StrangerLink. Tap any message to reply, react, copy or unsend.");
     if (sharedInterests.length > 0) {
       addSystemMessage(`You both like: ${sharedInterests.join(', ')}`);
     }
@@ -722,7 +875,6 @@
     const roomRef = db.ref(`rooms/${roomId}`);
     roomRef.child('meta/endedBy').onDisconnect().set(myUid);
 
-    // 1. Listen for new messages
     const msgRef = roomRef.child('messages');
     const onMsg = (snap) => {
       const m = snap.val();
@@ -733,12 +885,15 @@
       if (m.from !== myUid) {
         typingIndicator.classList.add('hidden');
         playSound('receive');
+        // Mark as seen immediately
+        if (!m.seen) {
+          msgRef.child(`${id}/seen`).set(true).catch(() => {});
+        }
       }
     };
     msgRef.on('child_added', onMsg);
     roomListeners.push({ ref: msgRef, event: 'child_added', cb: onMsg });
 
-    // 2. Listen for reaction updates on existing messages
     const onMsgChanged = (snap) => {
       const m = snap.val();
       const id = snap.key;
@@ -748,16 +903,29 @@
       const prevCount = entry.data.reactions ? Object.keys(entry.data.reactions).length : 0;
       const newCount = m.reactions ? Object.keys(m.reactions).length : 0;
       entry.data = { id, ...m };
-      renderReactions(entry.reactionsEl, m.reactions, id);
 
-      if (newCount > prevCount) {
-        playSound('react');
+      if (m.unsent) {
+        entry.bubble.classList.add('unsent');
+        entry.bubble.innerHTML = '';
+        const t = document.createElement('div');
+        t.textContent = 'This message was unsent';
+        entry.bubble.appendChild(t);
+        entry.reactionsEl.innerHTML = '';
+        const tr = transcript.find((x) => x.id === id);
+        if (tr) tr.unsent = true;
+      } else {
+        renderReactions(entry.reactionsEl, m.reactions, id);
+        if (newCount > prevCount) playSound('react');
+      }
+
+      if (entry.seenEl && m.seen) {
+        entry.seenEl.textContent = '✓✓';
+        entry.seenEl.classList.add('is-seen');
       }
     };
     msgRef.on('child_changed', onMsgChanged);
     roomListeners.push({ ref: msgRef, event: 'child_changed', cb: onMsgChanged });
 
-    // 3. Listen for stranger typing
     const typingRef = roomRef.child(`typing/${partnerUid}`);
     const onTyping = (snap) => {
       if (chatState !== 'connected') return;
@@ -765,13 +933,12 @@
       typingIndicator.classList.toggle('hidden', !isNowTyping);
       if (isNowTyping) {
         playSound('typing');
-        scrollToBottom();
+        scrollToBottom(false);
       }
     };
     typingRef.on('value', onTyping);
     roomListeners.push({ ref: typingRef, event: 'value', cb: onTyping });
 
-    // 4. Listen for chat end
     const endedRef = roomRef.child('meta/endedBy');
     const onEnded = (snap) => {
       const who = snap.val();
@@ -867,7 +1034,7 @@
       return;
     }
     lobbyError.classList.add('hidden');
-    getAudioCtx(); // unlock audio on user gesture
+    getAudioCtx();
     startSearch();
   });
 
@@ -955,6 +1122,7 @@
     const payload = {
       from: myUid,
       text: check.text,
+      seen: false,
       ts: firebase.database.ServerValue.TIMESTAMP
     };
 

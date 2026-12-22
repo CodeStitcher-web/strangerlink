@@ -3,53 +3,89 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>StrangerLink | powered by CodeStitcher</title>
+  <title>StrangerLink</title>
   <meta name="description" content="StrangerLink — Instant anonymous 1-on-1 random text chat. Zero signup, zero history. Powered by CodeStitcher." />
-  <meta name="theme-color" content="#FFFFFF" />
+  <meta name="theme-color" content="#FFFFFF" id="meta-theme-color" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=5" />
 </head>
 <body>
   <!-- Sticky Minimalist StrangerLink Header -->
   <header class="cs-header">
     <a href="#" class="cs-brand" id="brand-home" aria-label="StrangerLink Home">
-      <svg class="cs-icon-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360" width="32" height="32" aria-hidden="true">
+      <!-- Animated StrangerLink Logo (CodeStitcher-style stroke-draw -> solid fill -> cut-link loop) -->
+      <svg class="sl-anim-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 280" style="background: transparent;" aria-hidden="true">
         <defs>
           <style>
-            .sl-cap {
-              stroke: #000000;
+            .sl-outline {
+              stroke: var(--ink);
               stroke-width: 10;
               stroke-linecap: round;
               stroke-linejoin: round;
-              fill: #000000;
             }
-            .sl-stitch {
-              stroke: #ffffff;
-              stroke-width: 16;
+            .sl-node-left {
+              stroke-dasharray: 460;
+              stroke-dashoffset: 460;
+              animation: slDrawNode 7.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+            }
+            .sl-node-right {
+              stroke-dasharray: 460;
+              stroke-dashoffset: 460;
+              animation: slDrawNode 7.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+              animation-delay: 0.18s;
+            }
+            .sl-bridge {
+              stroke: var(--bg);
+              stroke-width: 18;
               stroke-linecap: round;
-              stroke-dasharray: 64;
-              stroke-dashoffset: 64;
-              animation: slStitch 6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+              stroke-dasharray: 90;
+              stroke-dashoffset: 90;
+              animation: slDrawBridge 7.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+              animation-delay: 0.42s;
             }
-            @keyframes slStitch {
-              0%, 8% { stroke-dashoffset: 64; }
-              22%, 90% { stroke-dashoffset: 0; }
-              100% { stroke-dashoffset: 64; }
+            .sl-wordmark {
+              font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Helvetica Neue", sans-serif;
+              font-size: 112px;
+              font-weight: 700;
+              letter-spacing: -4px;
+              stroke: var(--ink);
+              stroke-width: 3;
+              stroke-dasharray: 640;
+              stroke-dashoffset: 640;
+              animation: slDrawWord 7.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+              animation-delay: 0.3s;
+            }
+            @keyframes slDrawNode {
+              0% { stroke-dashoffset: 460; fill: transparent; }
+              15% { stroke-dashoffset: 0; fill: transparent; }
+              24%, 92% { stroke-dashoffset: 0; fill: var(--ink); }
+              100% { stroke-dashoffset: 0; fill: transparent; }
+            }
+            @keyframes slDrawBridge {
+              0%, 10% { stroke-dashoffset: 90; }
+              22%, 92% { stroke-dashoffset: 0; }
+              100% { stroke-dashoffset: 0; }
+            }
+            @keyframes slDrawWord {
+              0% { stroke-dashoffset: 640; fill: transparent; }
+              18% { stroke-dashoffset: 0; fill: transparent; }
+              28%, 92% { stroke-dashoffset: 0; fill: var(--ink); }
+              100% { stroke-dashoffset: 0; fill: transparent; }
             }
           </style>
         </defs>
-        <g transform="translate(180, 180) rotate(45)">
-          <rect class="sl-cap" x="-72" y="-95" width="66" height="150" rx="33" />
-          <rect class="sl-cap" x="6" y="-55" width="66" height="150" rx="33" />
-          <line class="sl-stitch" x1="-22" y1="0" x2="22" y2="0" />
+        <!-- Two interlocking rounded link-bubbles -->
+        <g transform="translate(140, 140)">
+          <rect class="sl-outline sl-node-left" x="-112" y="-58" width="128" height="84" rx="42" />
+          <rect class="sl-outline sl-node-right" x="-16" y="-26" width="128" height="84" rx="42" />
+          <!-- Negative-space stitch bridge connecting the two strangers -->
+          <line class="sl-bridge" x1="-30" y1="0" x2="30" y2="0" />
         </g>
+        <!-- Wordmark -->
+        <text x="292" y="182" class="sl-outline sl-wordmark">StrangerLink</text>
       </svg>
-      <div class="brand-text-wrap">
-        <span class="brand-name">StrangerLink</span>
-        <span class="brand-powered">powered by CodeStitcher</span>
-      </div>
     </a>
 
     <div class="cs-header-right">
@@ -57,13 +93,29 @@
         <span class="online-dot"></span>
         <span id="online-count">1</span> online
       </div>
+      <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle dark mode" title="Dark Mode">
+        <svg id="theme-icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+        <svg id="theme-icon-sun" class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="5"></circle>
+          <line x1="12" y1="1" x2="12" y2="3"></line>
+          <line x1="12" y1="21" x2="12" y2="23"></line>
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+          <line x1="1" y1="12" x2="3" y2="12"></line>
+          <line x1="21" y1="12" x2="23" y2="12"></line>
+          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+        </svg>
+      </button>
       <button type="button" class="icon-btn" id="sound-toggle" aria-label="Toggle notification sound" title="Sound On">
-        <svg id="sound-icon-on" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg id="sound-icon-on" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
           <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
           <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
         </svg>
-        <svg id="sound-icon-off" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg id="sound-icon-off" class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
           <line x1="23" y1="9" x2="17" y2="15"></line>
           <line x1="17" y1="9" x2="23" y2="15"></line>
@@ -75,6 +127,7 @@
   <main class="cs-main">
     <!-- ==================== LOBBY VIEW ==================== -->
     <section id="lobby-view" class="lobby-section">
+      <!-- ONLY place showing "powered by CodeStitcher" -->
       <div class="hero-pill">
         <span class="pill-tag">STRANGERLINK</span>
         <span>powered by <strong>CodeStitcher</strong></span>
@@ -143,15 +196,15 @@
       <div class="feature-strip">
         <div class="feature-item">
           <span class="feature-dot"></span>
-          <span>Auto-moderation for links &amp; phone numbers</span>
+          <span>Tap any message to Reply, React or Copy</span>
         </div>
         <div class="feature-item">
           <span class="feature-dot"></span>
-          <span>Tap any message to Reply or React</span>
+          <span>Live Seen Receipts &amp; Unsend</span>
         </div>
         <div class="feature-item">
           <span class="feature-dot"></span>
-          <span>Deleted when chat ends</span>
+          <span>Icebreakers &amp; Dark Mode</span>
         </div>
       </div>
     </section>
@@ -164,12 +217,18 @@
           <div class="chat-status-wrap">
             <span class="status-dot searching" id="chat-status-dot"></span>
             <div>
-              <div class="chat-status-title" id="chat-status-title">Looking for a stranger...</div>
+              <div class="chat-status-title-row">
+                <span class="chat-status-title" id="chat-status-title">Looking for a stranger...</span>
+                <span class="chat-timer hidden" id="chat-timer">00:00</span>
+              </div>
               <div class="chat-status-sub" id="chat-status-sub">Region: Only Bangladesh</div>
             </div>
           </div>
 
           <div class="chat-topbar-actions">
+            <button type="button" class="btn-outline-sm hidden" id="save-chat-btn" title="Download chat as .txt">
+              Save
+            </button>
             <button type="button" class="btn-outline-sm hidden" id="report-btn" title="Report & block stranger">
               Report
             </button>
@@ -179,8 +238,13 @@
           </div>
         </div>
 
-        <!-- Messages Feed -->
-        <div class="chat-messages" id="chat-messages"></div>
+        <!-- Messages Feed Wrapper -->
+        <div class="chat-messages-wrap">
+          <div class="chat-messages" id="chat-messages"></div>
+          <button type="button" class="scroll-bottom-btn hidden" id="scroll-bottom-btn" aria-label="Scroll to latest message" title="Jump to latest">
+            ↓
+          </button>
+        </div>
 
         <!-- Typing Indicator -->
         <div class="typing-row hidden" id="typing-indicator">
@@ -202,6 +266,13 @@
           <button type="button" class="btn-skip" id="skip-btn" title="Skip to a new stranger (Esc)">
             Next
           </button>
+          <button type="button" class="btn-icebreaker" id="icebreaker-btn" title="Insert a conversation starter" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 18h6"></path>
+              <path d="M10 22h4"></path>
+              <path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"></path>
+            </svg>
+          </button>
           <input
             type="text"
             id="message-input"
@@ -220,13 +291,13 @@
 
   <!-- Minimal StrangerLink Footer -->
   <footer class="cs-footer" id="cs-footer">
-    <div>&copy; 2026 <strong>StrangerLink</strong> &bull; powered by <strong>CodeStitcher</strong></div>
+    <div>&copy; 2026 <strong>StrangerLink</strong>. Anonymous &amp; ephemeral.</div>
     <div class="cs-footer-links">
       <button type="button" class="footer-link-btn" id="safety-btn">Safety Rules</button>
     </div>
   </footer>
 
-  <!-- ==================== MESSAGE ACTION POPOVER (REACT / REPLY) ==================== -->
+  <!-- ==================== MESSAGE ACTION POPOVER (REACT / REPLY / COPY / UNSEND) ==================== -->
   <div class="action-popover-backdrop hidden" id="msg-action-backdrop">
     <div class="action-popover" id="msg-action-popover" role="menu">
       <div class="emoji-row" id="emoji-row">
@@ -238,15 +309,34 @@
         <button type="button" class="emoji-btn" data-emoji="🔥" aria-label="React fire">🔥</button>
       </div>
       <div class="action-divider"></div>
-      <button type="button" class="action-reply-btn" id="action-reply-btn">
+      <button type="button" class="action-item-btn" id="action-reply-btn">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="9 17 4 12 9 7"></polyline>
           <path d="M20 18v-2a4 4 0 0 0-4-4H4"></path>
         </svg>
-        <span>Reply to message</span>
+        <span>Reply</span>
+      </button>
+      <button type="button" class="action-item-btn" id="action-copy-btn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+        </svg>
+        <span>Copy text</span>
+      </button>
+      <button type="button" class="action-item-btn danger hidden" id="action-unsend-btn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 6 5 6 21 6"></polyline>
+          <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+          <path d="M10 11v6"></path>
+          <path d="M14 11v6"></path>
+        </svg>
+        <span>Unsend</span>
       </button>
     </div>
   </div>
+
+  <!-- Toast notification -->
+  <div class="sl-toast hidden" id="sl-toast">Copied</div>
 
   <!-- ==================== REPORT MODAL ==================== -->
   <div class="modal-backdrop hidden" id="report-modal" role="dialog" aria-modal="true" aria-labelledby="report-title">
@@ -275,8 +365,8 @@
         <li>Never share your phone number, address, OTP, password, or social media handles.</li>
         <li>External links and phone numbers are automatically blocked by moderation.</li>
         <li>Chats are ephemeral and deleted immediately once either user leaves.</li>
-        <li>Tap any message to <strong>Reply</strong> or <strong>React</strong>.</li>
-        <li>If someone makes you uncomfortable, tap <strong>Next</strong> or <strong>Report</strong> immediately.</li>
+        <li>Tap any message to <strong>Reply</strong>, <strong>React</strong>, <strong>Copy</strong> or <strong>Unsend</strong>.</li>
+        <li>Tap the <strong>lightbulb (💡)</strong> icon anytime for a fun icebreaker question.</li>
       </ul>
       <div class="modal-actions">
         <button type="button" class="btn-black-pill" id="safety-close">Got it</button>
@@ -284,9 +374,9 @@
     </div>
   </div>
 
-  <!-- Firebase Compat SDK (Zero build step, free forever on GitHub Pages) -->
+  <!-- Firebase Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
