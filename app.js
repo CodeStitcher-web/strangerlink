@@ -204,22 +204,62 @@
   });
 
   // ============================================================
-  // PRESENCE (LIVE ONLINE COUNTER)
+  // PRESENCE (ACCURATE LIVE ONLINE COUNTER WITH HEARTBEAT TTL)
   // ============================================================
+  const PRESENCE_TTL_MS = 45000;      // Count as online if seen within 45s
+  const PRESENCE_STALE_MS = 60000;    // Clean up ghost entries older than 60s
+  const HEARTBEAT_MS = 15000;         // Refresh my timestamp every 15s
+  let latestPresenceSnap = null;
+
+  function sendHeartbeat() {
+    presenceRef.set({
+      active: true,
+      ts: firebase.database.ServerValue.TIMESTAMP
+    }).catch(() => {});
+  }
+
+  function refreshOnlineCount() {
+    if (!latestPresenceSnap || !latestPresenceSnap.exists()) {
+      onlineCountEl.textContent = '1';
+      return;
+    }
+    const now = Date.now();
+    let activeCount = 0;
+    latestPresenceSnap.forEach((child) => {
+      const val = child.val();
+      const ts = val && typeof val.ts === 'number' ? val.ts : 0;
+      const age = now - ts;
+      if (child.key === myUid || (ts > 0 && age < PRESENCE_TTL_MS)) {
+        activeCount++;
+      } else if (ts > 0 && age > PRESENCE_STALE_MS) {
+        // Prune stale ghost session cleanly
+        db.ref(`presence/${child.key}`).remove().catch(() => {});
+      }
+    });
+    onlineCountEl.textContent = Math.max(1, activeCount);
+  }
+
   db.ref('.info/connected').on('value', (snap) => {
     if (snap.val() === true) {
       presenceRef.onDisconnect().remove();
       myInviteRef.onDisconnect().remove();
-      presenceRef.set({
-        active: true,
-        ts: firebase.database.ServerValue.TIMESTAMP
-      });
+      sendHeartbeat();
     }
   });
 
+  setInterval(() => {
+    sendHeartbeat();
+    refreshOnlineCount();
+  }, HEARTBEAT_MS);
+
   allPresenceRef.on('value', (snap) => {
-    const count = snap.exists() ? snap.numChildren() : 1;
-    onlineCountEl.textContent = count;
+    latestPresenceSnap = snap;
+    refreshOnlineCount();
+  });
+
+  // Also clear presence instantly when tab closes or switches away on mobile
+  window.addEventListener('pagehide', () => {
+    try { presenceRef.remove(); } catch (_) {}
   });
 
   // Listen for incoming match invites
@@ -493,25 +533,12 @@
       openActionPopover(msgData, bubble);
     });
 
-    // Touch-and-hold (mobile) + right-click (desktop)
-    let pressTimer = null;
-    const cancelPress = () => {
-      clearTimeout(pressTimer);
-      pressTimer = null;
-      bubble.classList.remove('pressing');
-    };
-
-    bubble.addEventListener('touchstart', () => {
+    // Single tap / click on bubble opens React & Reply popover (no native copy popup!)
+    bubble.addEventListener('click', (e) => {
       if (chatState !== 'connected') return;
-      bubble.classList.add('pressing');
-      pressTimer = setTimeout(() => {
-        bubble.classList.remove('pressing');
-        openActionPopover(msgData, bubble);
-      }, 380);
-    }, { passive: true });
-    bubble.addEventListener('touchend', cancelPress);
-    bubble.addEventListener('touchmove', cancelPress);
-    bubble.addEventListener('touchcancel', cancelPress);
+      e.stopPropagation();
+      openActionPopover(msgData, bubble);
+    });
 
     bubble.addEventListener('contextmenu', (e) => {
       if (chatState !== 'connected') return;
@@ -686,7 +713,7 @@
       'Connected with a stranger',
       sharedInterests.length > 0 ? `Shared: ${sharedInterests.join(', ')}` : `Region: ${regionLabel}`
     );
-    addSystemMessage("You're now chatting on StrangerLink. Say hi! (Hold any message to reply or react)");
+    addSystemMessage("You're now chatting on StrangerLink. Say hi! (Tap any message to reply or react)");
     if (sharedInterests.length > 0) {
       addSystemMessage(`You both like: ${sharedInterests.join(', ')}`);
     }
