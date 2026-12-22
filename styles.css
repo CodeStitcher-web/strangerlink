@@ -1210,3 +1210,92 @@ body {
     text-align: center;
   }
 }
+
+/* ==================== READ RECEIPTS (SENT / SEEN / EDITED) ==================== */
+.receipt-label {
+  font-weight: 600;
+  color: var(--text-subtle);
+  transition: color 0.18s ease;
+}
+
+.receipt-label.is-seen {
+  color: var(--green);
+}
+
+.edited-label {
+  font-style: italic;
+  color: var(--text-subtle);
+}
+
+/* ==================== COMPACT ADD FRIEND BUTTON & BANNER ==================== */
+.btn-friend-sm {
+  background: var(--black);
+  color: var(--on-primary);
+  border: 1px solid var(--black);
+  border-radius: var(--radius-pill);
+  padding: 6px 12px;
+  font-family: var(--font);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  animation: popIn 0.22s ease;
+}
+
+.btn-friend-sm:hover:not(:disabled) {
+  opacity: 0.85;
+}
+
+.btn-friend-sm.pending {
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  border-color: var(--border-strong);
+  cursor: default;
+}
+
+.btn-friend-sm.friends {
+  background: rgba(22, 163, 74, 0.12);
+  color: var(--green);
+  border-color: rgba(22, 163, 74, 0.35);
+  cursor: default;
+}
+
+.friend-req-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.friend-req-text {
+  font-weight: 600;
+}
+
+.friend-req-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.btn-accept-sm {
+  background: var(--black);
+  color: var(--on-primary);
+  border: 1px solid var(--black);
+  border-radius: var(--radius-pill);
+  padding: 5px 12px;
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-accept-sm:hover {
+  opacity: 0.85;
+}

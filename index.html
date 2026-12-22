@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body>
   <!-- Sticky Minimalist StrangerLink Header -->
@@ -200,11 +200,11 @@
         </div>
         <div class="feature-item">
           <span class="feature-dot"></span>
-          <span>Live Seen Receipts &amp; Unsend</span>
+          <span>Live Sent &amp; Seen receipts</span>
         </div>
         <div class="feature-item">
           <span class="feature-dot"></span>
-          <span>Icebreakers &amp; Dark Mode</span>
+          <span>CS AI joins if no stranger is online</span>
         </div>
       </div>
     </section>
@@ -226,6 +226,9 @@
           </div>
 
           <div class="chat-topbar-actions">
+            <button type="button" class="btn-friend-sm hidden" id="add-friend-btn" title="Send a friend request">
+              + Add Friend
+            </button>
             <button type="button" class="btn-outline-sm hidden" id="save-chat-btn" title="Download chat as .txt">
               Save
             </button>
@@ -235,6 +238,15 @@
             <button type="button" class="btn-outline-sm" id="end-btn">
               End
             </button>
+          </div>
+        </div>
+
+        <!-- Incoming Friend Request Banner -->
+        <div class="friend-req-banner hidden" id="friend-req-banner">
+          <span class="friend-req-text" id="friend-req-text">Stranger sent you a friend request!</span>
+          <div class="friend-req-actions">
+            <button type="button" class="btn-outline-sm" id="friend-decline-btn">Ignore</button>
+            <button type="button" class="btn-accept-sm" id="friend-accept-btn">Accept</button>
           </div>
         </div>
 
@@ -265,13 +277,6 @@
         <form class="chat-composer" id="chat-form" autocomplete="off">
           <button type="button" class="btn-skip" id="skip-btn" title="Skip to a new stranger (Esc)">
             Next
-          </button>
-          <button type="button" class="btn-icebreaker" id="icebreaker-btn" title="Insert a conversation starter" disabled>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M9 18h6"></path>
-              <path d="M10 22h4"></path>
-              <path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"></path>
-            </svg>
           </button>
           <input
             type="text"
@@ -323,6 +328,13 @@
         </svg>
         <span>Copy text</span>
       </button>
+      <button type="button" class="action-item-btn hidden" id="action-edit-btn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 20h9"></path>
+          <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+        </svg>
+        <span>Edit message</span>
+      </button>
       <button type="button" class="action-item-btn danger hidden" id="action-unsend-btn">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="3 6 5 6 21 6"></polyline>
@@ -365,8 +377,8 @@
         <li>Never share your phone number, address, OTP, password, or social media handles.</li>
         <li>External links and phone numbers are automatically blocked by moderation.</li>
         <li>Chats are ephemeral and deleted immediately once either user leaves.</li>
-        <li>Tap any message to <strong>Reply</strong>, <strong>React</strong>, <strong>Copy</strong> or <strong>Unsend</strong>.</li>
-        <li>Tap the <strong>lightbulb (💡)</strong> icon anytime for a fun icebreaker question.</li>
+        <li>Tap any message to <strong>Reply</strong>, <strong>React</strong>, <strong>Edit</strong>, <strong>Copy</strong> or <strong>Unsend</strong>.</li>
+        <li>After <strong>10 messages</strong>, you can send an <strong>Add Friend</strong> request.</li>
       </ul>
       <div class="modal-actions">
         <button type="button" class="btn-black-pill" id="safety-close">Got it</button>
@@ -377,6 +389,6 @@
   <!-- Firebase Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
