@@ -255,6 +255,14 @@
           <div class="stat-lbl">Active Rooms</div>
           <div class="stat-val" id="stat-rooms">0</div>
         </div>
+        <div class="stat-card">
+          <div class="stat-lbl">Total Visits</div>
+          <div class="stat-val" id="stat-visits">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-lbl">Unique Visitors</div>
+          <div class="stat-val" id="stat-unique" style="color:var(--violet)">0</div>
+        </div>
       </div>
 
       <section class="section-card">
@@ -295,6 +303,8 @@
       const statSearching = document.getElementById('stat-searching');
       const statAi = document.getElementById('stat-ai');
       const statRooms = document.getElementById('stat-rooms');
+      const statVisits = document.getElementById('stat-visits');
+      const statUnique = document.getElementById('stat-unique');
       const usersList = document.getElementById('users-list');
       const roomsList = document.getElementById('rooms-list');
       const lastUpdated = document.getElementById('last-updated');
@@ -440,6 +450,11 @@
         db.ref('presence').on('value', (s) => { presenceSnap = s; renderUsers(); });
         db.ref('rooms').on('value', (s) => { roomsSnap = s; renderRooms(); });
         db.ref('privateRooms').on('value', (s) => { privateSnap = s; renderRooms(); });
+        db.ref('stats').on('value', (s) => {
+          const st = s.val() || {};
+          if (statVisits) statVisits.textContent = (st.totalVisits || 0).toLocaleString();
+          if (statUnique) statUnique.textContent = (st.uniqueUsers || 0).toLocaleString();
+        });
         setInterval(renderUsers, 5000);
       }
 

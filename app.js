@@ -11,6 +11,20 @@
   firebase.initializeApp(firebaseConfig);
   const db = firebase.database();
 
+  // Track total visits (per session) & unique visitors (per device) for Creator Monitor
+  try {
+    if (!sessionStorage.getItem('sl_visit_counted')) {
+      sessionStorage.setItem('sl_visit_counted', '1');
+      db.ref('stats/totalVisits').transaction((cur) => (cur || 0) + 1);
+    }
+  } catch (_) {}
+  try {
+    if (!localStorage.getItem('sl_unique_counted')) {
+      localStorage.setItem('sl_unique_counted', '1');
+      db.ref('stats/uniqueUsers').transaction((cur) => (cur || 0) + 1);
+    }
+  } catch (_) {}
+
   // Persistent anonymous ID so saved friends can see your online status & message you
   let myUid = '';
   try {
