@@ -439,9 +439,24 @@
   const HEARTBEAT_MS = 15000;
   let latestPresenceSnap = null;
 
+  function getPresenceState() {
+    if (typeof isAiChat !== 'undefined' && isAiChat) return 'cs-ai';
+    if (typeof chatState !== 'undefined') {
+      if (chatState === 'connected') return 'chatting';
+      if (chatState === 'searching') return (typeof pendingPrivateRef !== 'undefined' && pendingPrivateRef) ? 'private-wait' : 'searching';
+      if (chatState === 'ended') return 'ended';
+    }
+    return 'lobby';
+  }
+
   function sendHeartbeat() {
+    const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '');
     presenceRef.set({
       active: true,
+      state: getPresenceState(),
+      region: typeof selectedRegion !== 'undefined' ? selectedRegion : 'Global',
+      mood: typeof selectedMood !== 'undefined' ? selectedMood : 'Chill',
+      device: isMobile ? 'Mobile' : 'Desktop',
       ts: firebase.database.ServerValue.TIMESTAMP
     }).catch(() => {});
   }
@@ -1685,6 +1700,7 @@
     startChatTimer();
 
     setStatus('connected', 'CS AI', 'Made by CodeStitcher • tap Next anytime');
+    sendHeartbeat();
     addSystemMessage('Connected with CS AI (powered by CodeStitcher). Tap any message to reply or react.');
     playSound('match');
 
@@ -1850,6 +1866,7 @@
       addSystemMessage(`You both like: ${sharedInterests.join(', ')}`);
     }
     playSound('match');
+    sendHeartbeat();
 
     const roomRef = db.ref(`rooms/${roomId}`);
     roomRef.child('meta/endedBy').onDisconnect().set(myUid);
@@ -2020,6 +2037,7 @@
 
     const regionLabel = selectedRegion === 'BD' ? 'Only Bangladesh' : 'Global';
     setStatus('searching', 'Looking for a stranger...', `Region: ${regionLabel}`);
+    sendHeartbeat();
     addSystemMessage(
       interests.length > 0
         ? `Searching for someone interested in ${interests.join(', ')}...`

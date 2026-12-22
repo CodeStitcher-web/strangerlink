@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StrangerLink • Creator Live Monitor</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #fafafa;
+      --card: #ffffff;
+      --ink: #09090b;
+      --muted: #71717a;
+      --border: #e4e4e7;
+      --green: #16a34a;
+      --blue: #2563eb;
+      --amber: #d97706;
+      --violet: #7c3aed;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+    }
+    .hidden { display: none !important; }
+
+    /* PIN Lock Screen */
+    .lock-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .lock-card {
+      width: 100%;
+      max-width: 380px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 32px 28px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.06);
+      text-align: center;
+    }
+    .lock-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .lock-card h1 { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+    .lock-card p { font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+    .pin-input {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      font-size: 18px;
+      letter-spacing: 4px;
+      text-align: center;
+      font-family: monospace;
+      outline: none;
+      margin-bottom: 12px;
+    }
+    .pin-input:focus { border-color: var(--ink); }
+    .btn-black {
+      width: 100%;
+      background: var(--ink);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 13px 20px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-outline {
+      background: #fff;
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .lock-error {
+      color: #dc2626;
+      font-size: 13px;
+      margin-top: 10px;
+      min-height: 18px;
+    }
+
+    /* Dashboard */
+    .dash-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255,255,255,0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .dash-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+    }
+    .live-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 0 rgba(22,163,74,0.6);
+      animation: pulse 1.8s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(22,163,74,0.6); }
+      70% { box-shadow: 0 0 0 8px rgba(22,163,74,0); }
+      100% { box-shadow: 0 0 0 0 rgba(22,163,74,0); }
+    }
+    .dash-actions { display: flex; align-items: center; gap: 8px; }
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px 18px;
+    }
+    .stat-lbl { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .stat-val { font-size: 30px; font-weight: 800; margin-top: 6px; letter-spacing: -1px; }
+    .section-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .section-head h2 { font-size: 15px; font-weight: 700; }
+    .section-sub { font-size: 12px; color: var(--muted); }
+    .user-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 10px;
+    }
+    .user-item {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #fff;
+    }
+    .user-id { font-family: monospace; font-size: 13px; font-weight: 700; }
+    .user-meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .b-chatting { background: #dcfce7; color: #15803d; }
+    .b-searching { background: #fef3c7; color: #b45309; }
+    .b-private { background: #ede9fe; color: #6d28d9; }
+    .b-ai { background: #dbeafe; color: #1d4ed8; }
+    .b-lobby { background: #f4f4f5; color: #3f3f46; }
+    .empty { font-size: 13px; color: var(--muted); padding: 10px 0; }
+  </style>
+</head>
+<body>
+  <!-- PIN Lock View -->
+  <div id="lock-view" class="lock-wrap">
+    <div class="lock-card">
+      <div class="lock-badge">
+        <span class="live-dot"></span>
+        <span>CREATOR MONITOR</span>
+      </div>
+      <h1>StrangerLink Admin</h1>
+      <p>Enter your creator PIN to view live active users &amp; rooms.</p>
+      <form id="pin-form">
+        <input id="pin-input" class="pin-input" type="password" inputmode="numeric" placeholder="••••••••" autocomplete="off" autofocus />
+        <button type="submit" class="btn-black">Unlock Dashboard</button>
+      </form>
+      <div id="lock-error" class="lock-error"></div>
+    </div>
+  </div>
+
+  <!-- Live Dashboard View -->
+  <div id="dash-view" class="hidden">
+    <header class="dash-header">
+      <div class="dash-title">
+        <span class="live-dot"></span>
+        <span>StrangerLink Live Monitor</span>
+      </div>
+      <div class="dash-actions">
+        <a href="index.html" class="btn-outline" style="text-decoration:none;">Open Site</a>
+        <button id="lock-btn" class="btn-outline" type="button">Lock</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-lbl">Online Now</div>
+          <div class="stat-val" id="stat-online">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-lbl">Chatting 1-on-1</div>
+          <div class="stat-val" id="stat-chatting" style="color:var(--green)">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-lbl">Searching Queue</div>
+          <div class="stat-val" id="stat-searching" style="color:var(--amber)">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-lbl">With CS AI</div>
+          <div class="stat-val" id="stat-ai" style="color:var(--blue)">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-lbl">Active Rooms</div>
+          <div class="stat-val" id="stat-rooms">0</div>
+        </div>
+      </div>
+
+      <section class="section-card">
+        <div class="section-head">
+          <h2>Active Users (Real-time)</h2>
+          <span class="section-sub" id="last-updated">Syncing...</span>
+        </div>
+        <div id="users-list" class="user-list"></div>
+      </section>
+
+      <section class="section-card">
+        <div class="section-head">
+          <h2>Active Chat &amp; Private Rooms</h2>
+          <span class="section-sub">Live Firebase rooms</span>
+        </div>
+        <div id="rooms-list" class="user-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script>
+    (() => {
+      const PIN_HASH = 'e211bdbc815f4f250642ea16139c5f77e729b286acf649bce8204a215e730bc9';
+      const SESSION_KEY = 'sl_creator_unlocked';
+      const PRESENCE_TTL_MS = 45000;
+
+      const lockView = document.getElementById('lock-view');
+      const dashView = document.getElementById('dash-view');
+      const pinForm = document.getElementById('pin-form');
+      const pinInput = document.getElementById('pin-input');
+      const lockError = document.getElementById('lock-error');
+      const lockBtn = document.getElementById('lock-btn');
+
+      const statOnline = document.getElementById('stat-online');
+      const statChatting = document.getElementById('stat-chatting');
+      const statSearching = document.getElementById('stat-searching');
+      const statAi = document.getElementById('stat-ai');
+      const statRooms = document.getElementById('stat-rooms');
+      const usersList = document.getElementById('users-list');
+      const roomsList = document.getElementById('rooms-list');
+      const lastUpdated = document.getElementById('last-updated');
+
+      async function sha256(str) {
+        const buf = new TextEncoder().encode(str);
+        const hash = await crypto.subtle.digest('SHA-256', buf);
+        return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, '0')).join('');
+      }
+
+      let dbInitialized = false;
+      function startMonitor() {
+        lockView.classList.add('hidden');
+        dashView.classList.remove('hidden');
+        if (dbInitialized) return;
+        dbInitialized = true;
+
+        firebase.initializeApp({
+          databaseURL: 'https://codestitcher-strangers-default-rtdb.asia-southeast1.firebasedatabase.app'
+        });
+        const db = firebase.database();
+
+        let presenceSnap = null;
+        let roomsSnap = null;
+        let privateSnap = null;
+
+        function stateBadge(state) {
+          if (state === 'chatting') return { cls: 'b-chatting', label: 'Chatting 1-on-1' };
+          if (state === 'searching') return { cls: 'b-searching', label: 'Searching' };
+          if (state === 'private-wait') return { cls: 'b-private', label: 'Private Wait' };
+          if (state === 'cs-ai') return { cls: 'b-ai', label: 'With CS AI' };
+          return { cls: 'b-lobby', label: 'In Lobby' };
+        }
+
+        function renderUsers() {
+          if (!presenceSnap) return;
+          const now = Date.now();
+          const active = [];
+          presenceSnap.forEach((child) => {
+            const v = child.val() || {};
+            const ts = typeof v.ts === 'number' ? v.ts : 0;
+            if (ts > 0 && (now - ts) < PRESENCE_TTL_MS) {
+              active.push({ uid: child.key, ...v });
+            }
+          });
+
+          active.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+          statOnline.textContent = active.length;
+          statChatting.textContent = active.filter((u) => u.state === 'chatting').length;
+          statSearching.textContent = active.filter((u) => u.state === 'searching' || u.state === 'private-wait').length;
+          statAi.textContent = active.filter((u) => u.state === 'cs-ai').length;
+          lastUpdated.textContent = 'Updated ' + new Date().toLocaleTimeString();
+
+          usersList.innerHTML = '';
+          if (active.length === 0) {
+            usersList.innerHTML = '<div class="empty">No active users right now.</div>';
+            return;
+          }
+          active.forEach((u) => {
+            const el = document.createElement('div');
+            el.className = 'user-item';
+            const left = document.createElement('div');
+            const idEl = document.createElement('div');
+            idEl.className = 'user-id';
+            idEl.textContent = u.uid;
+            const metaEl = document.createElement('div');
+            metaEl.className = 'user-meta';
+            const secAgo = Math.max(0, Math.round((now - (u.ts || now)) / 1000));
+            metaEl.textContent = `${u.device || 'Web'} • ${u.region || 'Global'} • ${u.mood || 'Chill'} • ${secAgo}s ago`;
+            left.appendChild(idEl);
+            left.appendChild(metaEl);
+
+            const bInfo = stateBadge(u.state);
+            const badge = document.createElement('span');
+            badge.className = `badge ${bInfo.cls}`;
+            badge.textContent = bInfo.label;
+
+            el.appendChild(left);
+            el.appendChild(badge);
+            usersList.appendChild(el);
+          });
+        }
+
+        function renderRooms() {
+          const items = [];
+          if (roomsSnap) {
+            roomsSnap.forEach((c) => {
+              const r = c.val() || {};
+              const ended = r.meta && r.meta.endedBy;
+              if (!ended) {
+                const msgCount = r.messages ? Object.keys(r.messages).length : 0;
+                const hasCall = Boolean(r.call && r.call.offer);
+                const hasBoard = Boolean(r.board && r.board.strokes);
+                items.push({
+                  id: c.key,
+                  meta: `${msgCount} msgs${hasCall ? ' • Voice Call' : ''}${hasBoard ? ' • Whiteboard' : ''}`,
+                  badge: c.key.startsWith('pr_') ? 'Private Room' : 'Random Room',
+                  cls: c.key.startsWith('pr_') ? 'b-private' : 'b-chatting'
+                });
+              }
+            });
+          }
+          if (privateSnap) {
+            privateSnap.forEach((c) => {
+              const p = c.val() || {};
+              if (p.host && !p.guest) {
+                items.push({
+                  id: `Code #${c.key}`,
+                  meta: `Host: ${p.host}`,
+                  badge: 'Waiting Friend',
+                  cls: 'b-searching'
+                });
+              }
+            });
+          }
+          statRooms.textContent = items.length;
+          roomsList.innerHTML = '';
+          if (items.length === 0) {
+            roomsList.innerHTML = '<div class="empty">No active rooms right now.</div>';
+            return;
+          }
+          items.forEach((it) => {
+            const el = document.createElement('div');
+            el.className = 'user-item';
+            const left = document.createElement('div');
+            const idEl = document.createElement('div');
+            idEl.className = 'user-id';
+            idEl.textContent = it.id;
+            const metaEl = document.createElement('div');
+            metaEl.className = 'user-meta';
+            metaEl.textContent = it.meta;
+            left.appendChild(idEl);
+            left.appendChild(metaEl);
+            const badge = document.createElement('span');
+            badge.className = `badge ${it.cls}`;
+            badge.textContent = it.badge;
+            el.appendChild(left);
+            el.appendChild(badge);
+            roomsList.appendChild(el);
+          });
+        }
+
+        db.ref('presence').on('value', (s) => { presenceSnap = s; renderUsers(); });
+        db.ref('rooms').on('value', (s) => { roomsSnap = s; renderRooms(); });
+        db.ref('privateRooms').on('value', (s) => { privateSnap = s; renderRooms(); });
+        setInterval(renderUsers, 5000);
+      }
+
+      if (sessionStorage.getItem(SESSION_KEY) === '1') {
+        startMonitor();
+      }
+
+      pinForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const val = pinInput.value.trim();
+        const hashed = await sha256(val);
+        if (hashed === PIN_HASH) {
+          sessionStorage.setItem(SESSION_KEY, '1');
+          lockError.textContent = '';
+          startMonitor();
+        } else {
+          lockError.textContent = 'Incorrect PIN. Please try again.';
+          pinInput.value = '';
+          pinInput.focus();
+        }
+      });
+
+      lockBtn.addEventListener('click', () => {
+        sessionStorage.removeItem(SESSION_KEY);
+        location.reload();
+      });
+    })();
+  </script>
+</body>
+</html>
