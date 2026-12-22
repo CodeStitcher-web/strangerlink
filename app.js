@@ -11,6 +11,48 @@
   firebase.initializeApp(firebaseConfig);
   const db = firebase.database();
 
+  // Global Admin Block enforcement
+  let isSiteBlocked = false;
+  function renderBlockedOverlay(blocked, reason) {
+    isSiteBlocked = blocked;
+    let ov = document.getElementById('cs-blocked-overlay');
+    if (blocked) {
+      try { localStorage.setItem('sl_site_blocked', '1'); } catch (_) {}
+      try { leaveQueue(); } catch (_) {}
+      try { cleanupRoom(true); } catch (_) {}
+      try { presenceRef.remove(); } catch (_) {}
+      if (!ov) {
+        ov = document.createElement('div');
+        ov.id = 'cs-blocked-overlay';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#fafafa;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:Inter,sans-serif;';
+        ov.innerHTML = `<div style="max-width:400px;background:#fff;border:1px solid #e4e4e7;border-radius:24px;padding:32px 24px;box-shadow:0 20px 50px rgba(0,0,0,0.08);">
+          <div style="font-size:36px;margin-bottom:10px;">🚫</div>
+          <h2 style="font-size:20px;font-weight:800;margin-bottom:8px;color:#09090b;">Access Restricted</h2>
+          <p id="cs-blocked-msg" style="font-size:14px;color:#52525b;line-height:1.5;"></p>
+        </div>`;
+        document.body.appendChild(ov);
+      }
+      const msgEl = ov.querySelector('#cs-blocked-msg');
+      if (msgEl) {
+        msgEl.textContent = reason
+          ? `You have been blocked from StrangerLink by an administrator. Reason: ${reason}`
+          : 'You have been blocked from StrangerLink by an administrator due to policy violations.';
+      }
+    } else {
+      try { localStorage.removeItem('sl_site_blocked'); } catch (_) {}
+      if (ov) ov.remove();
+    }
+  }
+
+  db.ref(`rooms/__blocked__/${myUid}`).on('value', (snap) => {
+    const val = snap.val();
+    if (val) {
+      renderBlockedOverlay(true, typeof val === 'object' ? val.reason : '');
+    } else {
+      renderBlockedOverlay(false, '');
+    }
+  });
+
   // Track total visits (per session) & unique visitors (per device) for Creator Monitor
   try {
     if (!sessionStorage.getItem('sl_visit_counted')) {
@@ -2266,10 +2308,11 @@
     const reason = selected ? selected.value : 'Inappropriate behavior';
     if (currentPartnerUid) {
       blockedUids.add(currentPartnerUid);
-      db.ref('reports').push({
+      db.ref('rooms/__reports__').push({
         reporter: myUid,
         reported: currentPartnerUid,
         reason,
+        roomId: currentRoomId || '',
         ts: firebase.database.ServerValue.TIMESTAMP
       }).catch(() => {});
     }

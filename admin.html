@@ -289,6 +289,21 @@
     .b-private { background: #ede9fe; color: #6d28d9; }
     .b-ai { background: #dbeafe; color: #1d4ed8; }
     .b-lobby { background: #f4f4f5; color: #3f3f46; }
+    .b-red { background: #fee2e2; color: #b91c1c; }
+    .btn-xs {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .btn-xs.danger { background: #dc2626; color: #fff; border-color: #dc2626; }
+    .btn-xs.danger:hover { opacity: 0.9; }
+    .btn-xs:hover { background: #f4f4f5; }
+    .item-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
     .empty { font-size: 13px; color: var(--muted); padding: 10px 0; }
   </style>
 </head>
@@ -399,6 +414,22 @@
         </div>
         <div id="rooms-list" class="user-list"></div>
       </section>
+
+      <section class="section-card">
+        <div class="section-head">
+          <h2>User Reports</h2>
+          <span class="section-sub" id="reports-count">0 reports</span>
+        </div>
+        <div id="reports-list" class="user-list"></div>
+      </section>
+
+      <section class="section-card">
+        <div class="section-head">
+          <h2>Blocked Users</h2>
+          <span class="section-sub" id="blocked-count">0 blocked</span>
+        </div>
+        <div id="blocked-list" class="user-list"></div>
+      </section>
     </main>
   </div>
 
@@ -426,6 +457,10 @@
       const statUnique = document.getElementById('stat-unique');
       const usersList = document.getElementById('users-list');
       const roomsList = document.getElementById('rooms-list');
+      const reportsList = document.getElementById('reports-list');
+      const blockedList = document.getElementById('blocked-list');
+      const reportsCountEl = document.getElementById('reports-count');
+      const blockedCountEl = document.getElementById('blocked-count');
       const lastUpdated = document.getElementById('last-updated');
       const miniBreakdown = document.getElementById('mini-breakdown');
 
@@ -557,6 +592,21 @@
         let presenceSnap = null;
         let roomsSnap = null;
         let privateSnap = null;
+        let reportsSnap = null;
+        let blockedMap = {};
+
+        function blockUser(uid, reason) {
+          if (!uid) return;
+          db.ref(`rooms/__blocked__/${uid}`).set({
+            reason: reason || 'Blocked by administrator',
+            blockedAt: firebase.database.ServerValue.TIMESTAMP
+          }).catch(() => {});
+        }
+
+        function unblockUser(uid) {
+          if (!uid) return;
+          db.ref(`rooms/__blocked__/${uid}`).remove().catch(() => {});
+        }
 
         function stateBadge(state) {
           if (state === 'chatting') return { cls: 'b-chatting', label: 'Chatting 1-on-1' };
@@ -630,13 +680,28 @@
             left.appendChild(idEl);
             left.appendChild(metaEl);
 
+            const right = document.createElement('div');
+            right.className = 'item-actions';
+
             const bInfo = stateBadge(u.state);
             const badge = document.createElement('span');
             badge.className = `badge ${bInfo.cls}`;
             badge.textContent = bInfo.label;
+            right.appendChild(badge);
+
+            const isBlocked = Boolean(blockedMap[u.uid]);
+            const blkBtn = document.createElement('button');
+            blkBtn.type = 'button';
+            blkBtn.className = `btn-xs${isBlocked ? '' : ' danger'}`;
+            blkBtn.textContent = isBlocked ? 'Unblock' : 'Block';
+            blkBtn.addEventListener('click', () => {
+              if (isBlocked) unblockUser(u.uid);
+              else blockUser(u.uid, 'Blocked from Live Monitor');
+            });
+            right.appendChild(blkBtn);
 
             el.appendChild(left);
-            el.appendChild(badge);
+            el.appendChild(right);
             usersList.appendChild(el);
           });
         }
@@ -645,7 +710,7 @@
           const items = [];
           if (roomsSnap) {
             roomsSnap.forEach((c) => {
-              if (c.key === '__stats__' || c.key === '__privateRooms__') return;
+              if (c.key === '__stats__' || c.key === '__privateRooms__' || c.key === '__reports__' || c.key === '__blocked__') return;
               const r = c.val() || {};
               const ended = r.meta && r.meta.endedBy;
               if (!ended) {
@@ -701,9 +766,109 @@
           });
         }
 
+        function renderReports() {
+          if (!reportsList) return;
+          const items = [];
+          if (reportsSnap) {
+            reportsSnap.forEach((c) => {
+              const v = c.val() || {};
+              items.push({ id: c.key, ...v });
+            });
+          }
+          items.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+          if (reportsCountEl) reportsCountEl.textContent = `${items.length} report${items.length === 1 ? '' : 's'}`;
+          reportsList.innerHTML = '';
+          if (items.length === 0) {
+            reportsList.innerHTML = '<div class="empty">No reports submitted yet.</div>';
+            return;
+          }
+          items.forEach((r) => {
+            const el = document.createElement('div');
+            el.className = 'user-item';
+            const left = document.createElement('div');
+            const idEl = document.createElement('div');
+            idEl.className = 'user-id';
+            idEl.textContent = `Reported: ${r.reported || 'unknown'}`;
+            const metaEl = document.createElement('div');
+            metaEl.className = 'user-meta';
+            const when = r.ts ? new Date(r.ts).toLocaleString() : 'Just now';
+            metaEl.textContent = `${r.reason || 'Report'} • By ${r.reporter || '?'} • ${when}`;
+            left.appendChild(idEl);
+            left.appendChild(metaEl);
+
+            const right = document.createElement('div');
+            right.className = 'item-actions';
+            const isBlk = Boolean(r.reported && blockedMap[r.reported]);
+            const blkBtn = document.createElement('button');
+            blkBtn.type = 'button';
+            blkBtn.className = `btn-xs${isBlk ? '' : ' danger'}`;
+            blkBtn.textContent = isBlk ? 'Unblock' : 'Block User';
+            blkBtn.addEventListener('click', () => {
+              if (!r.reported) return;
+              if (isBlk) unblockUser(r.reported);
+              else blockUser(r.reported, r.reason || 'Reported by user');
+            });
+
+            const disBtn = document.createElement('button');
+            disBtn.type = 'button';
+            disBtn.className = 'btn-xs';
+            disBtn.textContent = 'Dismiss';
+            disBtn.addEventListener('click', () => {
+              db.ref(`rooms/__reports__/${r.id}`).remove().catch(() => {});
+            });
+
+            right.appendChild(blkBtn);
+            right.appendChild(disBtn);
+            el.appendChild(left);
+            el.appendChild(right);
+            reportsList.appendChild(el);
+          });
+        }
+
+        function renderBlocked() {
+          if (!blockedList) return;
+          const entries = Object.entries(blockedMap || {});
+          if (blockedCountEl) blockedCountEl.textContent = `${entries.length} blocked`;
+          blockedList.innerHTML = '';
+          if (entries.length === 0) {
+            blockedList.innerHTML = '<div class="empty">No blocked users.</div>';
+            return;
+          }
+          entries.forEach(([uid, info]) => {
+            const el = document.createElement('div');
+            el.className = 'user-item';
+            const left = document.createElement('div');
+            const idEl = document.createElement('div');
+            idEl.className = 'user-id';
+            idEl.textContent = uid;
+            const metaEl = document.createElement('div');
+            metaEl.className = 'user-meta';
+            metaEl.textContent = (info && info.reason) ? info.reason : 'Blocked by admin';
+            left.appendChild(idEl);
+            left.appendChild(metaEl);
+
+            const unbBtn = document.createElement('button');
+            unbBtn.type = 'button';
+            unbBtn.className = 'btn-xs';
+            unbBtn.textContent = 'Unblock';
+            unbBtn.addEventListener('click', () => unblockUser(uid));
+
+            el.appendChild(left);
+            el.appendChild(unbBtn);
+            blockedList.appendChild(el);
+          });
+        }
+
         db.ref('presence').on('value', (s) => { presenceSnap = s; renderUsers(true); });
         db.ref('rooms').on('value', (s) => { roomsSnap = s; renderRooms(); });
         db.ref('rooms/__privateRooms__').on('value', (s) => { privateSnap = s; renderRooms(); });
+        db.ref('rooms/__reports__').on('value', (s) => { reportsSnap = s; renderReports(); });
+        db.ref('rooms/__blocked__').on('value', (s) => {
+          blockedMap = s.val() || {};
+          renderBlocked();
+          renderReports();
+          renderUsers(false);
+        });
         db.ref('rooms/__stats__').on('value', (s) => {
           const st = s.val() || {};
           animateNumber(statVisits, st.totalVisits || 0);
