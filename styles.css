@@ -1580,3 +1580,339 @@ body {
   text-overflow: ellipsis;
   max-width: 190px;
 }
+
+/* ==================== VIBE / MOOD CHIPS ==================== */
+.mood-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mood-chip {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  border-radius: var(--radius-pill);
+  padding: 6px 13px;
+  font-family: var(--font);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.mood-chip:hover {
+  border-color: var(--black);
+  color: var(--text);
+}
+
+.mood-chip.active {
+  background: var(--black);
+  color: var(--on-primary);
+  border-color: var(--black);
+  font-weight: 600;
+}
+
+/* ==================== COMPACT '+' COMPOSER MENU ==================== */
+.plus-menu-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.btn-plus {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-plus:hover:not(:disabled) {
+  background: var(--surface-muted);
+  border-color: var(--black);
+}
+
+.btn-plus:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.plus-menu {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  min-width: 196px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  padding: 6px;
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.2);
+  z-index: 80;
+  animation: popIn 0.14s ease;
+}
+
+.plus-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 13.5px;
+  font-weight: 500;
+  padding: 9px 11px;
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s ease;
+}
+
+.plus-menu-item:hover {
+  background: var(--surface-muted);
+}
+
+.vanish-state {
+  margin-left: auto;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+  color: var(--text-muted);
+}
+
+.vanish-state.on {
+  background: var(--black);
+  color: var(--on-primary);
+}
+
+.vanish-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--black);
+  color: var(--on-primary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.vanish-badge {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--amber);
+}
+
+/* ==================== VOICE CALL BAR & RECORDING BAR ==================== */
+.call-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 16px;
+  background: var(--black);
+  color: var(--on-primary);
+  font-size: 13px;
+}
+
+.call-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 600;
+}
+
+.call-pulse {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--green);
+  animation: pulseDot 1s ease-in-out infinite;
+}
+
+.call-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.call-bar .btn-outline-sm {
+  background: transparent;
+  color: var(--on-primary);
+  border-color: rgba(128, 128, 128, 0.45);
+}
+
+.btn-danger-sm {
+  background: var(--red);
+  color: #ffffff;
+  border: none;
+  border-radius: var(--radius-pill);
+  padding: 5px 12px;
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.voice-rec-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+
+.voice-rec-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.rec-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--red);
+  animation: pulseDot 0.9s ease-in-out infinite;
+}
+
+.voice-rec-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.voice-audio {
+  height: 36px;
+  max-width: 230px;
+  border-radius: 18px;
+}
+
+/* ==================== IN-CHAT TIC-TAC-TOE MINI-GAME ==================== */
+.game-dock {
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+  padding: 10px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.game-dock-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.game-dock-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.game-dock-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ttt-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 54px);
+  grid-template-rows: repeat(3, 54px);
+  gap: 6px;
+}
+
+.ttt-cell {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 12px;
+  font-family: var(--font);
+  font-size: 22px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.12s ease, transform 0.1s ease;
+}
+
+.ttt-cell:hover:not(:disabled) {
+  background: var(--surface-muted);
+}
+
+.ttt-cell:disabled {
+  cursor: default;
+}
+
+.ttt-cell.win {
+  background: var(--black);
+  color: var(--on-primary);
+  border-color: var(--black);
+}
+
+/* ==================== DOODLE SKETCHPAD ==================== */
+.doodle-card {
+  max-width: 372px;
+}
+
+.doodle-canvas {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  background: #ffffff;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  touch-action: none;
+  cursor: crosshair;
+  display: block;
+  margin-bottom: 14px;
+}
+
+.doodle-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.doodle-sizes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.doodle-sizes .btn-outline-sm.active {
+  background: var(--black);
+  color: var(--on-primary);
+  border-color: var(--black);
+}
+
+.doodle-img {
+  display: block;
+  max-width: 220px;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+}

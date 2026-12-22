@@ -6,10 +6,13 @@
   <title>StrangerLink</title>
   <meta name="description" content="StrangerLink — Instant anonymous 1-on-1 random text chat. Zero signup, zero history. Powered by CodeStitcher." />
   <meta name="theme-color" content="#FFFFFF" id="meta-theme-color" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="manifest" href="manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=13" />
 </head>
 <body>
   <!-- Sticky Minimalist StrangerLink Header -->
@@ -89,6 +92,9 @@
     </a>
 
     <div class="cs-header-right">
+      <button type="button" class="btn-outline-sm hidden" id="install-btn" title="Install StrangerLink App">
+        Install
+      </button>
       <div class="online-pill" title="Active users right now">
         <span class="online-dot"></span>
         <span id="online-count">1</span> online
@@ -145,6 +151,19 @@
           <div class="segmented-control" role="tablist" aria-label="Choose chat region">
             <button type="button" class="seg-btn active" data-region="BD" id="region-bd">Only Bangladesh</button>
             <button type="button" class="seg-btn" data-region="GLOBAL" id="region-global">Global</button>
+          </div>
+        </div>
+
+        <!-- Vibe / Mood Selector -->
+        <div class="field-group">
+          <label class="field-label">Vibe <span class="field-optional">(optional)</span></label>
+          <div class="mood-row" id="mood-row">
+            <button type="button" class="mood-chip active" data-mood="any">Any</button>
+            <button type="button" class="mood-chip" data-mood="chill">Chill</button>
+            <button type="button" class="mood-chip" data-mood="deep">Deep Talk</button>
+            <button type="button" class="mood-chip" data-mood="fun">Fun</button>
+            <button type="button" class="mood-chip" data-mood="confession">Confession</button>
+            <button type="button" class="mood-chip" data-mood="vent">Vent</button>
           </div>
         </div>
 
@@ -255,12 +274,47 @@
           </div>
         </div>
 
+        <!-- Voice Call Bar (Active / Incoming / Calling) -->
+        <div class="call-bar hidden" id="call-bar">
+          <div class="call-bar-left">
+            <span class="call-pulse"></span>
+            <span class="call-status-text" id="call-status-text">Voice Call</span>
+          </div>
+          <div class="call-bar-actions">
+            <button type="button" class="btn-outline-sm hidden" id="call-mute-btn">Mute</button>
+            <button type="button" class="btn-accept-sm hidden" id="call-accept-btn">Accept</button>
+            <button type="button" class="btn-danger-sm" id="call-end-btn">End Call</button>
+          </div>
+        </div>
+
         <!-- Messages Feed Wrapper -->
         <div class="chat-messages-wrap">
           <div class="chat-messages" id="chat-messages"></div>
           <button type="button" class="scroll-bottom-btn hidden" id="scroll-bottom-btn" aria-label="Scroll to latest message" title="Jump to latest">
             ↓
           </button>
+        </div>
+
+        <!-- Docked In-Chat Tic-Tac-Toe Mini-Game -->
+        <div class="game-dock hidden" id="game-dock">
+          <div class="game-dock-header">
+            <span class="game-dock-title" id="game-status-text">Tic-Tac-Toe</span>
+            <div class="game-dock-actions">
+              <button type="button" class="btn-outline-sm" id="game-rematch-btn">Reset</button>
+              <button type="button" class="reply-preview-close" id="game-close-btn" aria-label="Close game">&times;</button>
+            </div>
+          </div>
+          <div class="ttt-grid" id="ttt-grid">
+            <button type="button" class="ttt-cell" data-idx="0"></button>
+            <button type="button" class="ttt-cell" data-idx="1"></button>
+            <button type="button" class="ttt-cell" data-idx="2"></button>
+            <button type="button" class="ttt-cell" data-idx="3"></button>
+            <button type="button" class="ttt-cell" data-idx="4"></button>
+            <button type="button" class="ttt-cell" data-idx="5"></button>
+            <button type="button" class="ttt-cell" data-idx="6"></button>
+            <button type="button" class="ttt-cell" data-idx="7"></button>
+            <button type="button" class="ttt-cell" data-idx="8"></button>
+          </div>
         </div>
 
         <!-- Typing Indicator -->
@@ -278,11 +332,44 @@
           <button type="button" class="reply-preview-close" id="reply-cancel" aria-label="Cancel reply">&times;</button>
         </div>
 
+        <!-- Voice Recording Bar -->
+        <div class="voice-rec-bar hidden" id="voice-rec-bar">
+          <div class="voice-rec-left">
+            <span class="rec-dot"></span>
+            <span id="voice-rec-timer">Recording 0:00 / 0:15</span>
+          </div>
+          <div class="voice-rec-actions">
+            <button type="button" class="btn-outline-sm" id="voice-cancel-btn">Cancel</button>
+            <button type="button" class="btn-accept-sm" id="voice-send-btn">Send Voice</button>
+          </div>
+        </div>
+
         <!-- Composer Bar -->
         <form class="chat-composer" id="chat-form" autocomplete="off">
           <button type="button" class="btn-skip" id="skip-btn" title="Skip to a new stranger (Esc)">
             Next
           </button>
+          <div class="plus-menu-wrap">
+            <button type="button" class="btn-plus" id="plus-btn" title="Games, Doodle, Voice & Vanish Mode" disabled>+</button>
+            <div class="plus-menu hidden" id="plus-menu">
+              <button type="button" class="plus-menu-item" id="tool-ttt-btn">
+                <span>🎮</span><span>Tic-Tac-Toe</span>
+              </button>
+              <button type="button" class="plus-menu-item" id="tool-doodle-btn">
+                <span>🎨</span><span>Doodle Sketch</span>
+              </button>
+              <button type="button" class="plus-menu-item" id="tool-voice-note-btn">
+                <span>🎙️</span><span>Voice Note</span>
+              </button>
+              <button type="button" class="plus-menu-item" id="tool-voice-call-btn">
+                <span>📞</span><span>Voice Call</span>
+              </button>
+              <button type="button" class="plus-menu-item" id="tool-vanish-btn">
+                <span>⏳</span><span>Vanish (10s)</span><span class="vanish-state" id="vanish-state-badge">OFF</span>
+              </button>
+            </div>
+          </div>
+          <span class="vanish-pill hidden" id="vanish-pill" title="Messages auto-delete in 10s">⏳ 10s</span>
           <input
             type="text"
             id="message-input"
@@ -434,9 +521,31 @@
     </div>
   </div>
 
+  <!-- ==================== DOODLE SKETCHPAD MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="doodle-modal" role="dialog" aria-modal="true" aria-labelledby="doodle-title">
+    <div class="modal-card doodle-card">
+      <div class="modal-header-row">
+        <h2 id="doodle-title" class="modal-title">Doodle Sketch</h2>
+        <button type="button" class="reply-preview-close" id="doodle-close" aria-label="Close">&times;</button>
+      </div>
+      <canvas id="doodle-canvas" class="doodle-canvas" width="320" height="240"></canvas>
+      <div class="doodle-tools">
+        <div class="doodle-sizes">
+          <button type="button" class="btn-outline-sm active" id="pen-thin">Thin</button>
+          <button type="button" class="btn-outline-sm" id="pen-bold">Bold</button>
+          <button type="button" class="btn-outline-sm" id="doodle-clear">Clear</button>
+        </div>
+        <button type="button" class="btn-black-pill btn-send" id="doodle-send">Send Doodle</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden audio element for WebRTC Voice Call -->
+  <audio id="remote-audio" autoplay playsinline></audio>
+
   <!-- Firebase Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>

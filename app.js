@@ -153,7 +153,9 @@
   // STATE (SESSION-ONLY IN MEMORY)
   // ============================================================
   let selectedRegion = 'BD';
+  let selectedMood = 'any';
   let interests = [];
+  let vanishMode = false;
   let chatState = 'lobby'; // 'lobby' | 'searching' | 'connected' | 'ended'
   let isAiChat = false;
   let aiOfferTimer = null;
@@ -218,6 +220,7 @@
   const directInviteDecline = document.getElementById('direct-invite-decline');
 
   const onlineCountEl = document.getElementById('online-count');
+  const installBtn = document.getElementById('install-btn');
   const themeToggleBtn = document.getElementById('theme-toggle');
   const themeIconMoon = document.getElementById('theme-icon-moon');
   const themeIconSun = document.getElementById('theme-icon-sun');
@@ -254,8 +257,44 @@
   const typingTextEl = document.getElementById('typing-text');
   const chatForm = document.getElementById('chat-form');
   const skipBtn = document.getElementById('skip-btn');
+  const plusBtn = document.getElementById('plus-btn');
+  const plusMenu = document.getElementById('plus-menu');
+  const toolTttBtn = document.getElementById('tool-ttt-btn');
+  const toolDoodleBtn = document.getElementById('tool-doodle-btn');
+  const toolVoiceNoteBtn = document.getElementById('tool-voice-note-btn');
+  const toolVoiceCallBtn = document.getElementById('tool-voice-call-btn');
+  const toolVanishBtn = document.getElementById('tool-vanish-btn');
+  const vanishStateBadge = document.getElementById('vanish-state-badge');
+  const vanishPill = document.getElementById('vanish-pill');
   const messageInput = document.getElementById('message-input');
   const sendBtn = document.getElementById('send-btn');
+
+  // Mini-game, Doodle, Voice Note & Voice Call elements
+  const gameDock = document.getElementById('game-dock');
+  const gameStatusText = document.getElementById('game-status-text');
+  const gameRematchBtn = document.getElementById('game-rematch-btn');
+  const gameCloseBtn = document.getElementById('game-close-btn');
+  const tttCells = Array.from(document.querySelectorAll('.ttt-cell'));
+
+  const doodleModal = document.getElementById('doodle-modal');
+  const doodleCanvas = document.getElementById('doodle-canvas');
+  const doodleCloseBtn = document.getElementById('doodle-close');
+  const penThinBtn = document.getElementById('pen-thin');
+  const penBoldBtn = document.getElementById('pen-bold');
+  const doodleClearBtn = document.getElementById('doodle-clear');
+  const doodleSendBtn = document.getElementById('doodle-send');
+
+  const voiceRecBar = document.getElementById('voice-rec-bar');
+  const voiceRecTimer = document.getElementById('voice-rec-timer');
+  const voiceCancelBtn = document.getElementById('voice-cancel-btn');
+  const voiceSendBtn = document.getElementById('voice-send-btn');
+
+  const callBar = document.getElementById('call-bar');
+  const callStatusText = document.getElementById('call-status-text');
+  const callMuteBtn = document.getElementById('call-mute-btn');
+  const callAcceptBtn = document.getElementById('call-accept-btn');
+  const callEndBtn = document.getElementById('call-end-btn');
+  const remoteAudio = document.getElementById('remote-audio');
 
   const replyPreview = document.getElementById('reply-preview');
   const replyPreviewSender = document.getElementById('reply-preview-sender');
@@ -919,6 +958,10 @@
   function setComposerEnabled(enabled) {
     messageInput.disabled = !enabled;
     sendBtn.disabled = !enabled;
+    plusBtn.disabled = !enabled;
+    if (!enabled) {
+      plusMenu.classList.add('hidden');
+    }
     if (enabled) messageInput.focus();
   }
 
@@ -1129,9 +1172,9 @@
 
   function toggleReaction(msgId, emoji) {
     const entry = msgElements.get(msgId);
+    if (!entry) return;
+    const currentMine = entry.data.reactions ? entry.data.reactions[myUid] : null;
     if (isAiChat) {
-      const entry = msgElements.get(msgId);
-      if (!entry) return;
       if (!entry.data.reactions) entry.data.reactions = {};
       if (currentMine === emoji) delete entry.data.reactions[myUid];
       else { entry.data.reactions[myUid] = emoji; playSound('react'); }
@@ -1139,7 +1182,6 @@
       return;
     }
     if (!currentRoomId) return;
-    const currentMine = entry.data.reactions ? entry.data.reactions[myUid] : null;
     const ref = db.ref(`rooms/${currentRoomId}/messages/${msgId}/reactions/${myUid}`);
     if (currentMine === emoji) {
       ref.remove().catch(() => {});
@@ -1214,6 +1256,24 @@
       bubble.appendChild(quote);
     }
 
+    if (msgData.type === 'doodle' && msgData.image) {
+      const img = document.createElement('img');
+      img.className = 'doodle-img';
+      img.src = msgData.image;
+      img.alt = 'Doodle sketch';
+      bubble.appendChild(img);
+      return;
+    }
+
+    if (msgData.type === 'voice' && msgData.audio) {
+      const audio = document.createElement('audio');
+      audio.className = 'voice-audio';
+      audio.controls = true;
+      audio.src = msgData.audio;
+      bubble.appendChild(audio);
+      return;
+    }
+
     const textEl = document.createElement('div');
     textEl.textContent = msgData.text;
     bubble.appendChild(textEl);
@@ -1268,6 +1328,13 @@
     if (msgData.editedAt && !msgData.deleted) editedEl.textContent = '• Edited';
     meta.appendChild(editedEl);
 
+    if (msgData.vanish && !msgData.deleted) {
+      const vanishTag = document.createElement('span');
+      vanishTag.className = 'vanish-badge';
+      vanishTag.textContent = '• ⏳10s';
+      meta.appendChild(vanishTag);
+    }
+
     let receiptEl = null;
     if (isMe && !msgData.deleted) {
       receiptEl = document.createElement('span');
@@ -1288,6 +1355,21 @@
     if (!msgData.deleted && !isHistory) {
       totalMsgCount++;
       maybeUnlockAddFriend();
+    }
+
+    if (msgData.vanish && !msgData.deleted && !isHistory) {
+      setTimeout(() => {
+        const latest = msgElements.get(msgId);
+        if (!latest || latest.data.deleted) return;
+        applyUnsentToUi(msgId, isMe);
+        if (!isAiChat && currentRoomId && isMe) {
+          db.ref(`rooms/${currentRoomId}/messages/${msgId}`).set({
+            from: myUid,
+            ts: msgData.ts || Date.now(),
+            deleted: true
+          }).catch(() => {});
+        }
+      }, 10000);
     }
 
     if (!isHistory && currentPartnerUid && getFriendById(currentPartnerUid)) {
@@ -1340,6 +1422,10 @@
   function cleanupRoom(notifyEnd = false) {
     clearTimeout(aiReplyTimer);
     stopChatTimer();
+    closeGameDock();
+    cancelVoiceNote();
+    endVoiceCall(false);
+    doodleModal.classList.add('hidden');
     roomListeners.forEach(({ ref, event, cb }) => {
       try { ref.off(event, cb); } catch (_) {}
     });
@@ -1454,6 +1540,7 @@
     resetSkipConfirm();
     clearMessages();
     reportBtn.classList.add('hidden');
+    toolVoiceCallBtn.classList.add('hidden');
     setComposerEnabled(true);
     startChatTimer();
 
@@ -1521,13 +1608,17 @@
     const waitedMs = Date.now() - searchStartedAt;
     let chosen = null;
     let bestShared = [];
+    let bestScore = -1;
 
     for (const c of candidates) {
       const shared = getSharedInterests(interests, c.interests);
-      if (shared.length > bestShared.length) {
+      const moodMatch = selectedMood !== 'any' && c.mood === selectedMood;
+      const score = shared.length * 10 + (moodMatch ? 5 : 0);
+      if (score > bestScore && (shared.length > 0 || moodMatch)) {
+        bestScore = score;
         bestShared = shared;
         chosen = c;
-      } else if (!chosen && (interests.length === 0 || waitedMs > 2500)) {
+      } else if (!chosen && ((interests.length === 0 && selectedMood === 'any') || waitedMs > 2500)) {
         chosen = c;
       }
     }
@@ -1593,6 +1684,7 @@
     resetSkipConfirm();
     clearMessages();
     reportBtn.classList.remove('hidden');
+    toolVoiceCallBtn.classList.remove('hidden');
     setComposerEnabled(true);
     startChatTimer();
 
@@ -1721,6 +1813,19 @@
     endedRef.on('value', onEnded);
     roomListeners.push({ ref: endedRef, event: 'value', cb: onEnded });
 
+    // 7. In-chat Tic-Tac-Toe listener
+    const gameRef = roomRef.child('game');
+    const onGame = (snap) => {
+      const g = snap.val();
+      if (g) renderGameState(g);
+      else closeGameDock();
+    };
+    gameRef.on('value', onGame);
+    roomListeners.push({ ref: gameRef, event: 'value', cb: onGame });
+
+    // 8. WebRTC Voice Call signaling listener
+    wireCallListeners(roomRef, partnerUid);
+
     publishReadWatermark();
   }
 
@@ -1779,6 +1884,7 @@
     await queueRef.set({
       uid: myUid,
       region: selectedRegion,
+      mood: selectedMood,
       interests,
       joinedAt: firebase.database.ServerValue.TIMESTAMP
     });
@@ -1918,7 +2024,7 @@
 
     if (isAiChat) {
       const id = 'me_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
-      const payload = { id, from: myUid, text: check.text, ts: Date.now() };
+      const payload = { id, from: myUid, text: check.text, ts: Date.now(), vanish: vanishMode };
       if (replyingTo) {
         payload.replyTo = { id: replyingTo.id, from: replyingTo.from, text: replyingTo.text.slice(0, 140) };
         cancelComposerMode();
@@ -1933,6 +2039,7 @@
     const payload = {
       from: myUid,
       text: check.text,
+      vanish: vanishMode,
       ts: firebase.database.ServerValue.TIMESTAMP
     };
 
@@ -2004,4 +2111,562 @@
     leaveQueue();
     cleanupRoom(true);
   });
+
+  // ============================================================
+  // 1. PWA INSTALLABLE APP & SERVICE WORKER
+  // ============================================================
+  let deferredInstallPrompt = null;
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    installBtn.classList.remove('hidden');
+  });
+  installBtn.addEventListener('click', async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice.catch(() => {});
+    deferredInstallPrompt = null;
+    installBtn.classList.add('hidden');
+  });
+
+  // ============================================================
+  // 2. VIBE / MOOD SELECTOR
+  // ============================================================
+  document.querySelectorAll('.mood-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.mood-chip').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedMood = btn.dataset.mood || 'any';
+    });
+  });
+
+  // ============================================================
+  // 3. COMPACT '+' MENU & VANISH MODE (10s SELF-DESTRUCT)
+  // ============================================================
+  plusBtn.addEventListener('click', (e) => {
+    if (chatState !== 'connected') return;
+    e.stopPropagation();
+    plusMenu.classList.toggle('hidden');
+  });
+  document.addEventListener('click', (e) => {
+    if (!plusMenu.classList.contains('hidden') && !plusMenu.contains(e.target) && e.target !== plusBtn) {
+      plusMenu.classList.add('hidden');
+    }
+  });
+
+  toolVanishBtn.addEventListener('click', () => {
+    vanishMode = !vanishMode;
+    vanishStateBadge.textContent = vanishMode ? 'ON' : 'OFF';
+    vanishStateBadge.classList.toggle('on', vanishMode);
+    vanishPill.classList.toggle('hidden', !vanishMode);
+    plusMenu.classList.add('hidden');
+    showToast(vanishMode ? 'Vanish Mode ON (10s)' : 'Vanish Mode OFF');
+  });
+
+  // ============================================================
+  // 4. IN-CHAT TIC-TAC-TOE MINI-GAME
+  // ============================================================
+  const TTT_WINS = [
+    [0, 1, 2], [3, 4, 5], [6, 7, 8],
+    [0, 3, 6], [1, 4, 7], [2, 5, 8],
+    [0, 4, 8], [2, 4, 6]
+  ];
+  let localGame = null;
+
+  function checkTttWinner(board) {
+    for (const [a, b, c] of TTT_WINS) {
+      if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+        return { symbol: board[a], line: [a, b, c] };
+      }
+    }
+    if (board.every((cell) => cell !== '')) return { symbol: 'draw', line: [] };
+    return null;
+  }
+
+  function closeGameDock() {
+    localGame = null;
+    gameDock.classList.add('hidden');
+  }
+
+  function renderGameState(g) {
+    if (!g || !Array.isArray(g.board)) return;
+    localGame = g;
+    gameDock.classList.remove('hidden');
+
+    const mySymbol = g.players && g.players.X === myUid ? 'X' : 'O';
+    const result = checkTttWinner(g.board);
+
+    tttCells.forEach((cell, idx) => {
+      const val = g.board[idx] || '';
+      cell.textContent = val;
+      cell.classList.toggle('win', Boolean(result && result.line.includes(idx)));
+      cell.disabled = Boolean(val || result || g.turn !== myUid);
+    });
+
+    if (result) {
+      if (result.symbol === 'draw') {
+        gameStatusText.textContent = "Tic-Tac-Toe • It's a draw!";
+      } else if (result.symbol === mySymbol) {
+        gameStatusText.textContent = `Tic-Tac-Toe • You (${mySymbol}) won! 🎉`;
+      } else {
+        gameStatusText.textContent = `Tic-Tac-Toe • ${isAiChat ? 'CS AI' : 'Stranger'} won!`;
+      }
+    } else {
+      gameStatusText.textContent = g.turn === myUid
+        ? `Tic-Tac-Toe • Your turn (${mySymbol})`
+        : `Tic-Tac-Toe • ${isAiChat ? 'CS AI' : 'Stranger'}'s turn`;
+    }
+  }
+
+  function startOrResetTttGame() {
+    const fresh = {
+      board: ['', '', '', '', '', '', '', '', ''],
+      players: { X: myUid, O: isAiChat ? CS_AI_UID : currentPartnerUid },
+      turn: myUid,
+      updatedAt: Date.now()
+    };
+    if (isAiChat) {
+      renderGameState(fresh);
+    } else if (currentRoomId) {
+      db.ref(`rooms/${currentRoomId}/game`).set(fresh).catch(() => {});
+    }
+  }
+
+  toolTttBtn.addEventListener('click', () => {
+    plusMenu.classList.add('hidden');
+    if (chatState !== 'connected') return;
+    startOrResetTttGame();
+  });
+
+  gameRematchBtn.addEventListener('click', startOrResetTttGame);
+  gameCloseBtn.addEventListener('click', () => {
+    closeGameDock();
+    if (!isAiChat && currentRoomId) {
+      db.ref(`rooms/${currentRoomId}/game`).remove().catch(() => {});
+    }
+  });
+
+  tttCells.forEach((cell) => {
+    cell.addEventListener('click', () => {
+      if (!localGame || chatState !== 'connected') return;
+      const idx = parseInt(cell.dataset.idx, 10);
+      if (localGame.board[idx] || localGame.turn !== myUid) return;
+
+      const mySymbol = localGame.players.X === myUid ? 'X' : 'O';
+      const nextBoard = [...localGame.board];
+      nextBoard[idx] = mySymbol;
+      const result = checkTttWinner(nextBoard);
+      const nextTurn = result ? '' : (mySymbol === 'X' ? localGame.players.O : localGame.players.X);
+
+      const nextState = {
+        ...localGame,
+        board: nextBoard,
+        turn: nextTurn,
+        updatedAt: Date.now()
+      };
+
+      if (isAiChat) {
+        renderGameState(nextState);
+        playSound('react');
+        if (!result) {
+          setTimeout(() => {
+            if (!localGame || !isAiChat || chatState !== 'connected') return;
+            const emptyIdxs = localGame.board.map((v, i) => (v === '' ? i : -1)).filter((i) => i !== -1);
+            if (emptyIdxs.length === 0) return;
+            const pick = emptyIdxs[Math.floor(Math.random() * emptyIdxs.length)];
+            const aiBoard = [...localGame.board];
+            aiBoard[pick] = 'O';
+            const aiRes = checkTttWinner(aiBoard);
+            renderGameState({
+              ...localGame,
+              board: aiBoard,
+              turn: aiRes ? '' : myUid,
+              updatedAt: Date.now()
+            });
+            playSound('react');
+          }, 480);
+        }
+      } else if (currentRoomId) {
+        db.ref(`rooms/${currentRoomId}/game`).set(nextState).catch(() => {});
+        playSound('react');
+      }
+    });
+  });
+
+  // ============================================================
+  // 5. LIVE DOODLE SKETCHPAD
+  // ============================================================
+  const dCtx = doodleCanvas.getContext('2d');
+  let isDrawing = false;
+  let penWidth = 3;
+  let hasDrawn = false;
+
+  function resetDoodleCanvas() {
+    dCtx.fillStyle = '#FFFFFF';
+    dCtx.fillRect(0, 0, doodleCanvas.width, doodleCanvas.height);
+    hasDrawn = false;
+  }
+  resetDoodleCanvas();
+
+  function getCanvasCoords(e) {
+    const rect = doodleCanvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: (clientX - rect.left) * (doodleCanvas.width / rect.width),
+      y: (clientY - rect.top) * (doodleCanvas.height / rect.height)
+    };
+  }
+
+  function startDraw(e) {
+    isDrawing = true;
+    hasDrawn = true;
+    const { x, y } = getCanvasCoords(e);
+    dCtx.beginPath();
+    dCtx.moveTo(x, y);
+    dCtx.lineWidth = penWidth;
+    dCtx.lineCap = 'round';
+    dCtx.lineJoin = 'round';
+    dCtx.strokeStyle = '#000000';
+  }
+
+  function moveDraw(e) {
+    if (!isDrawing) return;
+    if (e.cancelable) e.preventDefault();
+    const { x, y } = getCanvasCoords(e);
+    dCtx.lineTo(x, y);
+    dCtx.stroke();
+  }
+
+  function stopDraw() {
+    isDrawing = false;
+  }
+
+  doodleCanvas.addEventListener('mousedown', startDraw);
+  doodleCanvas.addEventListener('mousemove', moveDraw);
+  window.addEventListener('mouseup', stopDraw);
+  doodleCanvas.addEventListener('touchstart', startDraw, { passive: false });
+  doodleCanvas.addEventListener('touchmove', moveDraw, { passive: false });
+  doodleCanvas.addEventListener('touchend', stopDraw);
+
+  penThinBtn.addEventListener('click', () => {
+    penWidth = 3;
+    penThinBtn.classList.add('active');
+    penBoldBtn.classList.remove('active');
+  });
+  penBoldBtn.addEventListener('click', () => {
+    penWidth = 7;
+    penBoldBtn.classList.add('active');
+    penThinBtn.classList.remove('active');
+  });
+  doodleClearBtn.addEventListener('click', resetDoodleCanvas);
+  doodleCloseBtn.addEventListener('click', () => doodleModal.classList.add('hidden'));
+  doodleModal.addEventListener('click', (e) => {
+    if (e.target === doodleModal) doodleModal.classList.add('hidden');
+  });
+
+  toolDoodleBtn.addEventListener('click', () => {
+    plusMenu.classList.add('hidden');
+    if (chatState !== 'connected') return;
+    resetDoodleCanvas();
+    doodleModal.classList.remove('hidden');
+  });
+
+  doodleSendBtn.addEventListener('click', () => {
+    if (!hasDrawn || chatState !== 'connected') return;
+    const dataUrl = doodleCanvas.toDataURL('image/webp', 0.65);
+    doodleModal.classList.add('hidden');
+
+    if (isAiChat) {
+      const id = 'me_' + Date.now().toString(36);
+      addChatBubble(id, { id, from: myUid, type: 'doodle', image: dataUrl, text: '[Doodle]', ts: Date.now(), vanish: vanishMode });
+      playSound('send');
+      handleUserMessageToAi('I just sent you a doodle drawing!');
+      return;
+    }
+
+    if (!currentRoomId) return;
+    db.ref(`rooms/${currentRoomId}/messages`).push({
+      from: myUid,
+      type: 'doodle',
+      image: dataUrl,
+      text: '[Doodle]',
+      vanish: vanishMode,
+      ts: firebase.database.ServerValue.TIMESTAMP
+    });
+    playSound('send');
+  });
+
+  // ============================================================
+  // 6. EPHEMERAL VOICE NOTES (MAX 15s)
+  // ============================================================
+  let mediaRecorder = null;
+  let audioChunks = [];
+  let recStream = null;
+  let recTimerInterval = null;
+  let recSeconds = 0;
+
+  function stopMicStream(stream) {
+    if (stream) {
+      stream.getTracks().forEach((t) => t.stop());
+    }
+  }
+
+  function cancelVoiceNote() {
+    clearInterval(recTimerInterval);
+    recTimerInterval = null;
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      mediaRecorder.onstop = null;
+      try { mediaRecorder.stop(); } catch (_) {}
+    }
+    mediaRecorder = null;
+    audioChunks = [];
+    stopMicStream(recStream);
+    recStream = null;
+    voiceRecBar.classList.add('hidden');
+  }
+
+  toolVoiceNoteBtn.addEventListener('click', async () => {
+    plusMenu.classList.add('hidden');
+    if (chatState !== 'connected') return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+      showToast('Voice recording not supported in this browser');
+      return;
+    }
+    try {
+      recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioChunks = [];
+      mediaRecorder = new MediaRecorder(recStream);
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) audioChunks.push(e.data);
+      };
+      mediaRecorder.start();
+      recSeconds = 0;
+      voiceRecTimer.textContent = 'Recording 0:00 / 0:15';
+      voiceRecBar.classList.remove('hidden');
+
+      clearInterval(recTimerInterval);
+      recTimerInterval = setInterval(() => {
+        recSeconds++;
+        const s = String(recSeconds).padStart(2, '0');
+        voiceRecTimer.textContent = `Recording 0:${s} / 0:15`;
+        if (recSeconds >= 15) {
+          sendVoiceNote();
+        }
+      }, 1000);
+    } catch (_) {
+      showToast('Microphone permission denied');
+      cancelVoiceNote();
+    }
+  });
+
+  function sendVoiceNote() {
+    if (!mediaRecorder || mediaRecorder.state === 'inactive') return;
+    clearInterval(recTimerInterval);
+    const streamToStop = recStream;
+    recStream = null;
+
+    mediaRecorder.onstop = () => {
+      stopMicStream(streamToStop);
+      const blob = new Blob(audioChunks, { type: mediaRecorder ? mediaRecorder.mimeType : 'audio/webm' });
+      mediaRecorder = null;
+      audioChunks = [];
+      voiceRecBar.classList.add('hidden');
+
+      if (blob.size > 280000) {
+        showToast('Voice note too large');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const dataUrl = reader.result;
+        if (!dataUrl || chatState !== 'connected') return;
+        if (isAiChat) {
+          const id = 'me_' + Date.now().toString(36);
+          addChatBubble(id, { id, from: myUid, type: 'voice', audio: dataUrl, text: '[Voice Note]', ts: Date.now(), vanish: vanishMode });
+          playSound('send');
+          handleUserMessageToAi('I just sent you a voice note!');
+          return;
+        }
+        if (!currentRoomId) return;
+        db.ref(`rooms/${currentRoomId}/messages`).push({
+          from: myUid,
+          type: 'voice',
+          audio: dataUrl,
+          text: '[Voice Note]',
+          vanish: vanishMode,
+          ts: firebase.database.ServerValue.TIMESTAMP
+        });
+        playSound('send');
+      };
+      reader.readAsDataURL(blob);
+    };
+    mediaRecorder.stop();
+  }
+
+  voiceCancelBtn.addEventListener('click', cancelVoiceNote);
+  voiceSendBtn.addEventListener('click', sendVoiceNote);
+
+  // ============================================================
+  // 7. 1-ON-1 WEBRTC P2P VOICE CALL (FREE VIA FIREBASE SIGNALING)
+  // ============================================================
+  let peerConn = null;
+  let callStream = null;
+  let isCallMuted = false;
+  let pendingCallOffer = null;
+
+  function createPeerConnection(roomRef, partnerUid) {
+    const pc = new RTCPeerConnection({
+      iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+    });
+    pc.onicecandidate = (e) => {
+      if (e.candidate && currentRoomId) {
+        roomRef.child(`call/ice/${myUid}`).push(e.candidate.toJSON()).catch(() => {});
+      }
+    };
+    pc.ontrack = (e) => {
+      if (remoteAudio && e.streams && e.streams[0]) {
+        remoteAudio.srcObject = e.streams[0];
+      }
+    };
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === 'connected') {
+        callStatusText.textContent = 'Voice Call Connected';
+        callMuteBtn.classList.remove('hidden');
+        callAcceptBtn.classList.add('hidden');
+      } else if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+        endVoiceCall(false);
+      }
+    };
+    return pc;
+  }
+
+  function endVoiceCall(notifyPeer = true) {
+    if (peerConn) {
+      try { peerConn.close(); } catch (_) {}
+      peerConn = null;
+    }
+    stopMicStream(callStream);
+    callStream = null;
+    if (remoteAudio) remoteAudio.srcObject = null;
+    pendingCallOffer = null;
+    isCallMuted = false;
+    callMuteBtn.textContent = 'Mute';
+    callMuteBtn.classList.add('hidden');
+    callAcceptBtn.classList.add('hidden');
+    callBar.classList.add('hidden');
+
+    if (notifyPeer && currentRoomId) {
+      db.ref(`rooms/${currentRoomId}/call`).remove().catch(() => {});
+    }
+  }
+
+  function wireCallListeners(roomRef, partnerUid) {
+    const callRef = roomRef.child('call');
+    const onCallChange = async (snap) => {
+      const data = snap.val();
+      if (!data) {
+        if (peerConn || !callBar.classList.contains('hidden')) {
+          endVoiceCall(false);
+        }
+        return;
+      }
+
+      // Incoming call offer
+      if (data.offer && data.from === partnerUid && !peerConn && !pendingCallOffer) {
+        pendingCallOffer = data.offer;
+        callStatusText.textContent = 'Incoming Voice Call…';
+        callAcceptBtn.classList.remove('hidden');
+        callMuteBtn.classList.add('hidden');
+        callBar.classList.remove('hidden');
+        playSound('match');
+      }
+
+      // Callee answered our offer
+      if (data.answer && data.from === myUid && peerConn && !peerConn.currentRemoteDescription) {
+        try {
+          await peerConn.setRemoteDescription(new RTCSessionDescription(data.answer));
+          callStatusText.textContent = 'Connecting voice…';
+        } catch (_) {}
+      }
+    };
+    callRef.on('value', onCallChange);
+    roomListeners.push({ ref: callRef, event: 'value', cb: onCallChange });
+
+    const iceRef = callRef.child(`ice/${partnerUid}`);
+    const onIce = (snap) => {
+      const cand = snap.val();
+      if (cand && peerConn) {
+        peerConn.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+      }
+    };
+    iceRef.on('child_added', onIce);
+    roomListeners.push({ ref: iceRef, event: 'child_added', cb: onIce });
+  }
+
+  toolVoiceCallBtn.addEventListener('click', async () => {
+    plusMenu.classList.add('hidden');
+    if (chatState !== 'connected' || isAiChat || !currentRoomId || peerConn) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showToast('Voice calls not supported in this browser');
+      return;
+    }
+    try {
+      callStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const roomRef = db.ref(`rooms/${currentRoomId}`);
+      peerConn = createPeerConnection(roomRef, currentPartnerUid);
+      callStream.getTracks().forEach((t) => peerConn.addTrack(t, callStream));
+
+      const offer = await peerConn.createOffer();
+      await peerConn.setLocalDescription(offer);
+      await roomRef.child('call').set({
+        from: myUid,
+        offer: { type: offer.type, sdp: offer.sdp }
+      });
+
+      callStatusText.textContent = 'Calling stranger…';
+      callAcceptBtn.classList.add('hidden');
+      callMuteBtn.classList.remove('hidden');
+      callBar.classList.remove('hidden');
+    } catch (_) {
+      showToast('Microphone permission denied');
+      endVoiceCall(true);
+    }
+  });
+
+  callAcceptBtn.addEventListener('click', async () => {
+    if (!pendingCallOffer || !currentRoomId) return;
+    try {
+      callStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const roomRef = db.ref(`rooms/${currentRoomId}`);
+      peerConn = createPeerConnection(roomRef, currentPartnerUid);
+      callStream.getTracks().forEach((t) => peerConn.addTrack(t, callStream));
+
+      await peerConn.setRemoteDescription(new RTCSessionDescription(pendingCallOffer));
+      const answer = await peerConn.createAnswer();
+      await peerConn.setLocalDescription(answer);
+      await roomRef.child('call/answer').set({ type: answer.type, sdp: answer.sdp });
+
+      pendingCallOffer = null;
+      callAcceptBtn.classList.add('hidden');
+      callMuteBtn.classList.remove('hidden');
+      callStatusText.textContent = 'Voice Call Connected';
+    } catch (_) {
+      showToast('Could not start voice call');
+      endVoiceCall(true);
+    }
+  });
+
+  callMuteBtn.addEventListener('click', () => {
+    if (!callStream) return;
+    isCallMuted = !isCallMuted;
+    callStream.getAudioTracks().forEach((t) => { t.enabled = !isCallMuted; });
+    callMuteBtn.textContent = isCallMuted ? 'Unmute' : 'Mute';
+  });
+
+  callEndBtn.addEventListener('click', () => endVoiceCall(true));
 })();
