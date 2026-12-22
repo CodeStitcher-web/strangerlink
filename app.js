@@ -61,6 +61,18 @@
   }
 
   const FRIEND_MSG_THRESHOLD = 10;
+  const CS_AI_UID = 'cs_ai_assistant';
+  const AI_OFFER_DELAY_MS = 15000;
+  // Paste your free Cloudflare Worker proxy URL here (keeps your Gemini key 100% secret!)
+  const CS_AI_PROXY_URL = '';
+  const CS_AI_SYSTEM =
+    "You are CS AI, a friendly, witty, casual human-like companion chatting on StrangerLink. " +
+    "Your maker/creator is CodeStitcher. " +
+    "Always reply directly and naturally to what the user actually said, in 1-2 short casual sentences like texting a friend. " +
+    "Match the user's exact language: Banglish (Bengali in English letters) -> natural Banglish; Bengali script -> Bengali; English -> English. " +
+    "If asked your name, say 'CS AI'. If asked who made/created you, say 'CodeStitcher'. " +
+    "Never be repetitive or generic.";
+
   const blockedUids = new Set();
 
   const presenceRef = db.ref(`presence/${myUid}`);
@@ -102,6 +114,11 @@
   let selectedRegion = 'BD';
   let interests = [];
   let chatState = 'lobby'; // 'lobby' | 'searching' | 'connected' | 'ended'
+  let isAiChat = false;
+  let aiOfferTimer = null;
+  let aiOfferCard = null;
+  let aiReplyTimer = null;
+  let csAiHistory = []; // Gemini contents array
   let currentRoomId = null;
   let currentPartnerUid = null;
   let partnerLastReadAt = 0;
@@ -722,7 +739,7 @@
   }
 
   function maybeUnlockAddFriend() {
-    if (chatState !== 'connected' || friendPromptShown || friendStatus !== 'none') return;
+    if (chatState !== 'connected' || isAiChat || friendPromptShown || friendStatus !== 'none') return;
     if (currentPartnerUid && getFriendById(currentPartnerUid)) return;
     if (totalMsgCount >= FRIEND_MSG_THRESHOLD) {
       friendPromptShown = true;
@@ -1027,7 +1044,9 @@
     if (replyingTo && replyingTo.id === msgId) cancelComposerMode();
     if (editingMsg && editingMsg.id === msgId) cancelComposerMode();
 
-    if (currentRoomId) {
+    if (isAiChat) {
+      applyUnsentToUi(msgId, true);
+    } else if (currentRoomId) {
       db.ref(`rooms/${currentRoomId}/messages/${msgId}`).set({
         from: myUid,
         ts: activeActionMsg.ts || Date.now(),
@@ -1040,7 +1059,16 @@
 
   function toggleReaction(msgId, emoji) {
     const entry = msgElements.get(msgId);
-    if (!entry || !currentRoomId) return;
+    if (isAiChat) {
+      const entry = msgElements.get(msgId);
+      if (!entry) return;
+      if (!entry.data.reactions) entry.data.reactions = {};
+      if (currentMine === emoji) delete entry.data.reactions[myUid];
+      else { entry.data.reactions[myUid] = emoji; playSound('react'); }
+      renderReactions(entry.reactionsEl, entry.data.reactions, msgId);
+      return;
+    }
+    if (!currentRoomId) return;
     const currentMine = entry.data.reactions ? entry.data.reactions[myUid] : null;
     const ref = db.ref(`rooms/${currentRoomId}/messages/${msgId}/reactions/${myUid}`);
     if (currentMine === emoji) {
@@ -1215,7 +1243,13 @@
 
   function leaveQueue() {
     clearTimeout(searchRetryTimer);
+    clearTimeout(aiOfferTimer);
     searchRetryTimer = null;
+    aiOfferTimer = null;
+    if (aiOfferCard) {
+      aiOfferCard.remove();
+      aiOfferCard = null;
+    }
     isMatching = false;
     if (queueWatchRef && queueWatchCb) {
       try { queueWatchRef.off('value', queueWatchCb); } catch (_) {}
@@ -1230,6 +1264,7 @@
   }
 
   function cleanupRoom(notifyEnd = false) {
+    clearTimeout(aiReplyTimer);
     stopChatTimer();
     roomListeners.forEach(({ ref, event, cb }) => {
       try { ref.off(event, cb); } catch (_) {}
@@ -1248,7 +1283,152 @@
       currentRoomId = null;
       currentPartnerUid = null;
     }
+    isAiChat = false;
     partnerLastReadAt = 0;
+  }
+
+  // ============================================================
+  // 15-SECOND CS AI OFFER & GEMINI CHAT ENGINE
+  // ============================================================
+  function showAiOfferCard() {
+    if (chatState !== 'searching' || aiOfferCard) return;
+    aiOfferCard = document.createElement('div');
+    aiOfferCard.className = 'inline-friend-card';
+
+    const label = document.createElement('span');
+    label.innerHTML = 'No stranger found yet. Chat with <strong>CS AI</strong>?';
+
+    const actions = document.createElement('span');
+    actions.className = 'inline-friend-actions';
+
+    const waitBtn = document.createElement('button');
+    waitBtn.type = 'button';
+    waitBtn.className = 'btn-outline-sm';
+    waitBtn.textContent = 'Keep Waiting';
+    waitBtn.addEventListener('click', () => {
+      if (aiOfferCard) { aiOfferCard.remove(); aiOfferCard = null; }
+      addSystemMessage('Still searching for a real stranger...');
+    });
+
+    const acceptBtn = document.createElement('button');
+    acceptBtn.type = 'button';
+    acceptBtn.className = 'btn-accept-sm';
+    acceptBtn.textContent = 'Chat with CS AI';
+    acceptBtn.addEventListener('click', () => {
+      if (chatState === 'searching') startCsAiChat();
+    });
+
+    actions.appendChild(waitBtn);
+    actions.appendChild(acceptBtn);
+    aiOfferCard.appendChild(label);
+    aiOfferCard.appendChild(actions);
+    chatMessages.appendChild(aiOfferCard);
+    scrollToBottom(true);
+    playSound('react');
+  }
+
+  async function askGeminiCsAi(userText) {
+    csAiHistory.push({ role: 'user', parts: [{ text: userText }] });
+    if (csAiHistory.length > 14) csAiHistory = csAiHistory.slice(-14);
+
+    if (!CS_AI_PROXY_URL) {
+      return "CS AI proxy ekhono connect kora hoyni — Cloudflare Worker URL ta set korlei ami full Gemini power e reply dibo!";
+    }
+
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      const res = await fetch(CS_AI_PROXY_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: CS_AI_SYSTEM }] },
+          contents: csAiHistory
+        })
+      });
+      clearTimeout(timeout);
+
+      if (res.ok) {
+        const data = await res.json();
+        const text = data &&
+          data.candidates &&
+          data.candidates[0] &&
+          data.candidates[0].content &&
+          data.candidates[0].content.parts &&
+          data.candidates[0].content.parts.map((p) => p.text || '').join('').trim();
+
+        if (text) {
+          csAiHistory.push({ role: 'model', parts: [{ text }] });
+          return text;
+        }
+      }
+    } catch (_) {}
+
+    return "Network ektu slow lagche — abar ekbar bolo na?";
+  }
+
+  function startCsAiChat() {
+    leaveQueue();
+    isAiChat = true;
+    currentPartnerUid = CS_AI_UID;
+    partnerLastReadAt = 0;
+    csAiHistory = [];
+    chatState = 'connected';
+    isTypingSent = false;
+
+    resetSkipConfirm();
+    clearMessages();
+    reportBtn.classList.add('hidden');
+    setComposerEnabled(true);
+    startChatTimer();
+
+    setStatus('connected', 'CS AI', 'Made by CodeStitcher • tap Next anytime');
+    addSystemMessage('Connected with CS AI (powered by Gemini). Tap any message to reply or react.');
+    playSound('match');
+
+    typingTextEl.textContent = 'CS AI is typing...';
+    typingIndicator.classList.remove('hidden');
+    playSound('typing');
+    scrollToBottom(true);
+
+    const intro = "Hey! Ami CS AI, CodeStitcher amake baniyeche. Kemon acho ajke?";
+    csAiHistory.push({ role: 'model', parts: [{ text: intro }] });
+    aiReplyTimer = setTimeout(() => {
+      if (!isAiChat || chatState !== 'connected') return;
+      typingIndicator.classList.add('hidden');
+      aiSendMessage(intro);
+    }, 800);
+  }
+
+  function aiSendMessage(text) {
+    const id = 'ai_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    addChatBubble(id, { id, from: CS_AI_UID, text, ts: Date.now() });
+    playSound('receive');
+  }
+
+  async function handleUserMessageToAi(userText) {
+    setTimeout(() => {
+      if (!isAiChat || chatState !== 'connected') return;
+      partnerLastReadAt = Date.now() + 1000;
+      updateAllReadReceipts();
+    }, 400);
+
+    typingTextEl.textContent = 'CS AI is typing...';
+    typingIndicator.classList.remove('hidden');
+    playSound('typing');
+    scrollToBottom(false);
+
+    const startedAt = Date.now();
+    const reply = await askGeminiCsAi(userText);
+    const waitMore = Math.max(0, 650 - (Date.now() - startedAt));
+
+    clearTimeout(aiReplyTimer);
+    aiReplyTimer = setTimeout(() => {
+      if (!isAiChat || chatState !== 'connected') return;
+      typingIndicator.classList.add('hidden');
+      aiSendMessage(reply);
+    }, waitMore);
   }
 
   async function processQueueSnapshot(snap) {
@@ -1528,13 +1708,12 @@
     };
     queueWatchRef.on('value', queueWatchCb);
 
-    if (interests.length > 0) {
-      searchRetryTimer = setTimeout(() => {
-        if (chatState === 'searching' && !isMatching) {
-          db.ref(`queue/${selectedRegion}`).once('value').then((s) => processQueueSnapshot(s)).catch(() => {});
-        }
-      }, 2600);
-    }
+    // After 15 seconds with no stranger, offer optional CS AI chat (user chooses!)
+    aiOfferTimer = setTimeout(() => {
+      if (chatState === 'searching' && !isMatching) {
+        showAiOfferCard();
+      }
+    }, AI_OFFER_DELAY_MS);
   }
 
   // ============================================================
@@ -1617,7 +1796,7 @@
   // Send or Save Edited Message
   chatForm.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (chatState !== 'connected' || !currentRoomId) return;
+    if (chatState !== 'connected' || (!currentRoomId && !isAiChat)) return;
 
     const now = Date.now();
     if (now - lastSentAt < 450) {
@@ -1636,13 +1815,37 @@
     if (editingMsg) {
       const targetId = editingMsg.id;
       if (check.text !== editingMsg.text) {
-        db.ref(`rooms/${currentRoomId}/messages/${targetId}`).update({
-          text: check.text,
-          editedAt: firebase.database.ServerValue.TIMESTAMP
-        }).catch(() => {});
+        if (isAiChat) {
+          const entry = msgElements.get(targetId);
+          if (entry) {
+            entry.data.text = check.text;
+            entry.data.editedAt = Date.now();
+            renderBubbleContent(entry.bubble, entry.data);
+            if (entry.editedEl) entry.editedEl.textContent = '• Edited';
+          }
+        } else {
+          db.ref(`rooms/${currentRoomId}/messages/${targetId}`).update({
+            text: check.text,
+            editedAt: firebase.database.ServerValue.TIMESTAMP
+          }).catch(() => {});
+        }
         playSound('send');
       }
       cancelComposerMode();
+      return;
+    }
+
+    if (isAiChat) {
+      const id = 'me_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+      const payload = { id, from: myUid, text: check.text, ts: Date.now() };
+      if (replyingTo) {
+        payload.replyTo = { id: replyingTo.id, from: replyingTo.from, text: replyingTo.text.slice(0, 140) };
+        cancelComposerMode();
+      }
+      addChatBubble(id, payload);
+      playSound('send');
+      messageInput.value = '';
+      handleUserMessageToAi(check.text);
       return;
     }
 
