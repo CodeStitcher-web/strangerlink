@@ -103,15 +103,17 @@
 
   const FRIEND_MSG_THRESHOLD = 10;
   const CS_AI_UID = 'cs_ai_assistant';
-  const AI_OFFER_DELAY_MS = 15000;
+  const AI_OFFER_DELAY_MS = 5000;
+  const AI_COUNTDOWN_SECS = 10;
   // Cloudflare Worker proxy URL (keeps your Gemini key 100% secret!)
   const CS_AI_PROXY_URL = 'https://cs-ai.ratul12208108.workers.dev';
   const CS_AI_SYSTEM =
     "You are CS AI, a friendly, witty, casual human-like companion chatting on StrangerLink. " +
-    "Your maker/creator is CodeStitcher. " +
+    "Your maker/creator is CodeStitcher (official website: https://codestitcher-web.github.io/ ). " +
     "Always reply directly and naturally to what the user actually said, in 1-2 short casual sentences like texting a friend. " +
     "Match the user's exact language: Banglish (Bengali in English letters) -> natural Banglish; Bengali script -> Bengali; English -> English. " +
-    "If asked your name, say 'CS AI'. If asked who made/created you, say 'CodeStitcher'. " +
+    "If asked your name, say 'CS AI'. " +
+    "If asked about CodeStitcher or who made/created/built you, say 'CodeStitcher' and include the link https://codestitcher-web.github.io/ naturally. " +
     "Never be repetitive or generic.";
 
   const blockedUids = new Set();
@@ -159,6 +161,7 @@
   let chatState = 'lobby'; // 'lobby' | 'searching' | 'connected' | 'ended'
   let isAiChat = false;
   let aiOfferTimer = null;
+  let aiCountdownInterval = null;
   let aiOfferCard = null;
   let aiReplyTimer = null;
   let csAiHistory = []; // Gemini contents array
@@ -296,6 +299,30 @@
   const callEndBtn = document.getElementById('call-end-btn');
   const remoteAudio = document.getElementById('remote-audio');
 
+  // New v14 elements: Accent, Mech Sound, Private Room, Tod/WYR, Watch, Live Whiteboard
+  const mechSoundToggle = document.getElementById('mech-sound-toggle');
+  const roomCodeInput = document.getElementById('room-code-input');
+  const joinRoomBtn = document.getElementById('join-room-btn');
+  const createRoomBtn = document.getElementById('create-room-btn');
+
+  const toolTodBtn = document.getElementById('tool-tod-btn');
+  const toolWyrBtn = document.getElementById('tool-wyr-btn');
+  const toolBoardBtn = document.getElementById('tool-board-btn');
+  const toolWatchBtn = document.getElementById('tool-watch-btn');
+
+  const watchDock = document.getElementById('watch-dock');
+  const watchIframe = document.getElementById('watch-iframe');
+  const watchCloseBtn = document.getElementById('watch-close-btn');
+  const watchModal = document.getElementById('watch-modal');
+  const watchUrlInput = document.getElementById('watch-url-input');
+  const watchModalCancel = document.getElementById('watch-modal-cancel');
+  const watchModalStart = document.getElementById('watch-modal-start');
+
+  const boardDock = document.getElementById('board-dock');
+  const liveBoardCanvas = document.getElementById('live-board-canvas');
+  const boardClearBtn = document.getElementById('board-clear-btn');
+  const boardCloseBtn = document.getElementById('board-close-btn');
+
   const replyPreview = document.getElementById('reply-preview');
   const replyPreviewSender = document.getElementById('reply-preview-sender');
   const replyPreviewText = document.getElementById('reply-preview-text');
@@ -399,6 +426,9 @@
       playTone(ctx, { type: 'sine', startFreq: 520, endFreq: 880, startTime: now, duration: 0.09, volume: 0.055 });
     } else if (kind === 'end') {
       playTone(ctx, { type: 'sine', startFreq: 440, endFreq: 310, startTime: now, duration: 0.2, volume: 0.05 });
+    } else if (kind === 'key') {
+      // Crisp mechanical switch click
+      playTone(ctx, { type: 'triangle', startFreq: 1150, endFreq: 420, startTime: now, duration: 0.018, volume: 0.032 });
     }
   }
 
@@ -1274,8 +1304,75 @@
       return;
     }
 
+    if (msgData.type === 'tod') {
+      const card = document.createElement('div');
+      card.className = 'prompt-card';
+      const tag = document.createElement('div');
+      tag.className = 'prompt-card-tag';
+      tag.textContent = msgData.kind === 'dare' ? '🎡 DARE' : '🎡 TRUTH';
+      const q = document.createElement('div');
+      q.className = 'prompt-card-q';
+      q.textContent = msgData.text;
+      card.appendChild(tag);
+      card.appendChild(q);
+      bubble.appendChild(card);
+      return;
+    }
+
+    if (msgData.type === 'wyr') {
+      const card = document.createElement('div');
+      card.className = 'prompt-card';
+      const tag = document.createElement('div');
+      tag.className = 'prompt-card-tag';
+      tag.textContent = '⚖️ WOULD YOU RATHER';
+      const optsWrap = document.createElement('div');
+      optsWrap.className = 'wyr-options';
+      const votes = msgData.votes || {};
+      const myVote = votes[myUid];
+      ['A', 'B'].forEach((optKey) => {
+        const optText = optKey === 'A' ? msgData.optA : msgData.optB;
+        const count = Object.values(votes).filter((v) => v === optKey).length;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `wyr-opt-btn${myVote === optKey ? ' voted' : ''}`;
+        const spanL = document.createElement('span');
+        spanL.textContent = `${optKey}. ${optText}`;
+        const spanR = document.createElement('span');
+        spanR.textContent = count > 0 ? `${count} ✓` : '';
+        btn.appendChild(spanL);
+        btn.appendChild(spanR);
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          voteWyr(msgData.id, optKey);
+        });
+        optsWrap.appendChild(btn);
+      });
+      card.appendChild(tag);
+      card.appendChild(optsWrap);
+      bubble.appendChild(card);
+      return;
+    }
+
     const textEl = document.createElement('div');
-    textEl.textContent = msgData.text;
+    if (msgData.from === CS_AI_UID && typeof msgData.text === 'string' && msgData.text.includes('https://')) {
+      const parts = msgData.text.split(/(https:\/\/[^\s]+)/g);
+      parts.forEach((part) => {
+        if (/^https:\/\//.test(part)) {
+          const a = document.createElement('a');
+          a.href = part;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.className = 'ai-inline-link';
+          a.textContent = part;
+          a.addEventListener('click', (ev) => ev.stopPropagation());
+          textEl.appendChild(a);
+        } else {
+          textEl.appendChild(document.createTextNode(part));
+        }
+      });
+    } else {
+      textEl.textContent = msgData.text;
+    }
     bubble.appendChild(textEl);
   }
 
@@ -1400,8 +1497,10 @@
   function leaveQueue() {
     clearTimeout(searchRetryTimer);
     clearTimeout(aiOfferTimer);
+    clearInterval(aiCountdownInterval);
     searchRetryTimer = null;
     aiOfferTimer = null;
+    aiCountdownInterval = null;
     if (aiOfferCard) {
       aiOfferCard.remove();
       aiOfferCard = null;
@@ -1423,9 +1522,12 @@
     clearTimeout(aiReplyTimer);
     stopChatTimer();
     closeGameDock();
+    closeWatchDock();
+    closeBoardDock();
     cancelVoiceNote();
     endVoiceCall(false);
     doodleModal.classList.add('hidden');
+    watchModal.classList.add('hidden');
     roomListeners.forEach(({ ref, event, cb }) => {
       try { ref.off(event, cb); } catch (_) {}
     });
@@ -1448,15 +1550,19 @@
   }
 
   // ============================================================
-  // 15-SECOND CS AI OFFER & GEMINI CHAT ENGINE
+  // 5s WAIT -> 10s COUNTDOWN CS AI OFFER & GEMINI CHAT ENGINE
   // ============================================================
   function showAiOfferCard() {
     if (chatState !== 'searching' || aiOfferCard) return;
     aiOfferCard = document.createElement('div');
     aiOfferCard.className = 'inline-friend-card';
 
+    let secondsLeft = AI_COUNTDOWN_SECS;
     const label = document.createElement('span');
-    label.innerHTML = 'No stranger found yet. Chat with <strong>CS AI</strong>?';
+    const updateLabel = () => {
+      label.innerHTML = `No stranger found. Connecting to <strong>CS AI</strong> in <strong>${secondsLeft}s</strong>`;
+    };
+    updateLabel();
 
     const actions = document.createElement('span');
     actions.className = 'inline-friend-actions';
@@ -1466,25 +1572,44 @@
     waitBtn.className = 'btn-outline-sm';
     waitBtn.textContent = 'Keep Waiting';
     waitBtn.addEventListener('click', () => {
+      clearInterval(aiCountdownInterval);
+      aiCountdownInterval = null;
       if (aiOfferCard) { aiOfferCard.remove(); aiOfferCard = null; }
-      addSystemMessage('Still searching for a real stranger...');
+      addSystemMessage('Okay, still searching for a real stranger...');
     });
 
-    const acceptBtn = document.createElement('button');
-    acceptBtn.type = 'button';
-    acceptBtn.className = 'btn-accept-sm';
-    acceptBtn.textContent = 'Chat with CS AI';
-    acceptBtn.addEventListener('click', () => {
+    const nowBtn = document.createElement('button');
+    nowBtn.type = 'button';
+    nowBtn.className = 'btn-accept-sm';
+    nowBtn.textContent = 'Chat Now';
+    nowBtn.addEventListener('click', () => {
       if (chatState === 'searching') startCsAiChat();
     });
 
     actions.appendChild(waitBtn);
-    actions.appendChild(acceptBtn);
+    actions.appendChild(nowBtn);
     aiOfferCard.appendChild(label);
     aiOfferCard.appendChild(actions);
     chatMessages.appendChild(aiOfferCard);
     scrollToBottom(true);
     playSound('react');
+
+    clearInterval(aiCountdownInterval);
+    aiCountdownInterval = setInterval(() => {
+      if (chatState !== 'searching') {
+        clearInterval(aiCountdownInterval);
+        aiCountdownInterval = null;
+        return;
+      }
+      secondsLeft--;
+      if (secondsLeft <= 0) {
+        clearInterval(aiCountdownInterval);
+        aiCountdownInterval = null;
+        startCsAiChat();
+      } else {
+        updateLabel();
+      }
+    }, 1000);
   }
 
   async function askGeminiCsAi(userText) {
@@ -1492,7 +1617,7 @@
     if (csAiHistory.length > 14) csAiHistory = csAiHistory.slice(-14);
 
     if (!CS_AI_PROXY_URL) {
-      return "CS AI proxy ekhono connect kora hoyni — Cloudflare Worker URL ta set korlei ami full Gemini power e reply dibo!";
+      return "CS AI proxy ekhono connect kora hoyni!";
     }
 
     try {
@@ -1541,11 +1666,13 @@
     clearMessages();
     reportBtn.classList.add('hidden');
     toolVoiceCallBtn.classList.add('hidden');
+    toolBoardBtn.classList.add('hidden');
+    toolWatchBtn.classList.add('hidden');
     setComposerEnabled(true);
     startChatTimer();
 
     setStatus('connected', 'CS AI', 'Made by CodeStitcher • tap Next anytime');
-    addSystemMessage('Connected with CS AI (powered by Gemini). Tap any message to reply or react.');
+    addSystemMessage('Connected with CS AI (powered by CodeStitcher). Tap any message to reply or react.');
     playSound('match');
 
     typingTextEl.textContent = 'CS AI is typing...';
@@ -1553,7 +1680,7 @@
     playSound('typing');
     scrollToBottom(true);
 
-    const intro = "Hey! Ami CS AI, CodeStitcher amake baniyeche. Kemon acho ajke?";
+    const intro = "Hey! Ami CS AI, CodeStitcher amake baniyeche (https://codestitcher-web.github.io/). Kemon acho ajke?";
     csAiHistory.push({ role: 'model', parts: [{ text: intro }] });
     aiReplyTimer = setTimeout(() => {
       if (!isAiChat || chatState !== 'connected') return;
@@ -1685,6 +1812,8 @@
     clearMessages();
     reportBtn.classList.remove('hidden');
     toolVoiceCallBtn.classList.remove('hidden');
+    toolBoardBtn.classList.remove('hidden');
+    toolWatchBtn.classList.remove('hidden');
     setComposerEnabled(true);
     startChatTimer();
 
@@ -1750,6 +1879,8 @@
         renderBubbleContent(entry.bubble, entry.data);
         const tr = transcript.find((x) => x.id === id);
         if (tr) tr.text = m.text;
+      } else if (m.type === 'wyr') {
+        renderBubbleContent(entry.bubble, entry.data);
       }
 
       if (m.editedAt && entry.editedEl) {
@@ -1825,6 +1956,12 @@
 
     // 8. WebRTC Voice Call signaling listener
     wireCallListeners(roomRef, partnerUid);
+
+    // 9. Watch Together listener
+    wireWatchListener(roomRef);
+
+    // 10. Shared Live Whiteboard listener
+    wireBoardListeners(roomRef);
 
     publishReadWatermark();
   }
@@ -2669,4 +2806,365 @@
   });
 
   callEndBtn.addEventListener('click', () => endVoiceCall(true));
+
+  // =========================================================================
+  // v14 Features: Accent Themes, Key Clicks, Private Room, ToD/WYR, Watch, Board
+  // =========================================================================
+
+  // 1. Chat Accent Themes
+  const savedAccent = localStorage.getItem('cs_accent') || 'classic';
+  if (savedAccent !== 'classic') {
+    document.documentElement.setAttribute('data-accent', savedAccent);
+  }
+  document.querySelectorAll('.swatch-btn').forEach((btn) => {
+    const accent = btn.dataset.accent || 'classic';
+    btn.classList.toggle('active', accent === savedAccent);
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.swatch-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      if (accent === 'classic') {
+        document.documentElement.removeAttribute('data-accent');
+      } else {
+        document.documentElement.setAttribute('data-accent', accent);
+      }
+      localStorage.setItem('cs_accent', accent);
+    });
+  });
+
+  // 2. Mechanical Key Clicks
+  if (mechSoundToggle) {
+    mechSoundToggle.checked = localStorage.getItem('cs_mech_sound') === '1';
+    mechSoundToggle.addEventListener('change', () => {
+      localStorage.setItem('cs_mech_sound', mechSoundToggle.checked ? '1' : '0');
+    });
+  }
+  if (typeof messageInput !== 'undefined' && messageInput) {
+    messageInput.addEventListener('keydown', (e) => {
+      if (mechSoundToggle && mechSoundToggle.checked && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Enter') {
+          playSound('key');
+        }
+      }
+    });
+  }
+
+  // 3. Private 6-Digit Room Code
+  let pendingPrivateRef = null;
+  function cancelPendingPrivateRoom() {
+    if (pendingPrivateRef) {
+      pendingPrivateRef.off();
+      pendingPrivateRef.remove().catch(() => {});
+      pendingPrivateRef = null;
+    }
+  }
+
+  if (createRoomBtn) {
+    createRoomBtn.addEventListener('click', async () => {
+      if (!myUid) return;
+      cancelPendingPrivateRoom();
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      if (roomCodeInput) roomCodeInput.value = code;
+      const roomId = `pr_${code}`;
+      const pRef = db.ref(`privateRooms/${code}`);
+      pendingPrivateRef = pRef;
+      try {
+        await pRef.set({ host: myUid, createdAt: firebase.database.ServerValue.TIMESTAMP });
+        if (typeof searchSubtext !== 'undefined' && searchSubtext) {
+          searchSubtext.textContent = `Private Room Code: ${code} — Share with a friend to join...`;
+        }
+        if (typeof showScreen === 'function') showScreen('searching');
+        pRef.child('guest').on('value', (snap) => {
+          const guestUid = snap.val();
+          if (guestUid && guestUid !== myUid) {
+            pRef.child('guest').off();
+            pendingPrivateRef = null;
+            pRef.remove().catch(() => {});
+            if (typeof joinRoom === 'function') joinRoom(roomId, guestUid);
+          }
+        });
+      } catch (err) {
+        console.error('Create private room error:', err);
+      }
+    });
+  }
+
+  if (joinRoomBtn) {
+    joinRoomBtn.addEventListener('click', async () => {
+      if (!myUid || !roomCodeInput) return;
+      const code = roomCodeInput.value.replace(/\D/g, '').slice(0, 6);
+      if (code.length !== 6) {
+        roomCodeInput.focus();
+        return;
+      }
+      const pRef = db.ref(`privateRooms/${code}`);
+      try {
+        const snap = await pRef.once('value');
+        const data = snap.val();
+        if (!data || !data.host || data.host === myUid) {
+          alert('Room not found or expired.');
+          return;
+        }
+        await pRef.update({ guest: myUid });
+        if (typeof joinRoom === 'function') joinRoom(`pr_${code}`, data.host);
+      } catch (err) {
+        console.error('Join private room error:', err);
+      }
+    });
+  }
+
+  // 4. Truth or Dare & Would You Rather
+  const TOD_PROMPTS = [
+    { kind: 'TRUTH', text: 'What is one secret you have never told anyone in real life?' },
+    { kind: 'TRUTH', text: 'Who was your very first crush and what happened?' },
+    { kind: 'TRUTH', text: 'What is the most embarrassing thing in your search history?' },
+    { kind: 'TRUTH', text: 'If you could erase one memory from your life, which would it be?' },
+    { kind: 'DARE', text: 'Send a voice note singing the chorus of your favorite song!' },
+    { kind: 'DARE', text: 'Draw a self-portrait on the Live Whiteboard in 20 seconds!' },
+    { kind: 'DARE', text: 'Describe your day using only 5 emojis.' },
+    { kind: 'DARE', text: 'Confess something random you did as a kid.' }
+  ];
+
+  const WYR_PROMPTS = [
+    { q: 'Would you rather...', a: 'Always have to speak your mind', b: 'Never be able to speak again' },
+    { q: 'Would you rather...', a: 'Know the date of your death', b: 'Know the cause of your death' },
+    { q: 'Would you rather...', a: 'Travel 100 years into the past', b: 'Travel 100 years into the future' },
+    { q: 'Would you rather...', a: 'Have unlimited money but no friends', b: 'Have true friends but always be broke' },
+    { q: 'Would you rather...', a: 'Read minds whenever you want', b: 'Be invisible whenever you want' }
+  ];
+
+  function voteWyr(msgId, optKey) {
+    if (!msgId || !myUid) return;
+    if (isAiChat) {
+      const entry = typeof msgElements !== 'undefined' && msgElements.get(msgId);
+      if (entry && entry.data) {
+        entry.data.votes = entry.data.votes || {};
+        entry.data.votes[myUid] = optKey;
+        if (typeof renderBubbleContent === 'function') renderBubbleContent(entry.bubble, entry.data);
+      }
+      return;
+    }
+    if (!currentRoomId) return;
+    db.ref(`rooms/${currentRoomId}/messages/${msgId}/votes/${myUid}`).set(optKey).catch(() => {});
+  }
+
+  function sendGameCard(payload) {
+    if (typeof closePlusMenu === 'function') closePlusMenu();
+    if (isAiChat) {
+      const id = 'local_' + Date.now();
+      const msgData = Object.assign({ id, sender: myUid, ts: Date.now(), votes: {} }, payload);
+      if (typeof addChatBubble === 'function') addChatBubble(msgData, true);
+      if (typeof askCsAi === 'function') {
+        const promptText = payload.type === 'tod'
+          ? `Let's play Truth or Dare! My card is [${payload.kind}]: "${payload.prompt}". Play along!`
+          : `Would You Rather: Option A "${payload.optA}" OR Option B "${payload.optB}"? Pick one and explain briefly!`;
+        askCsAi(promptText);
+      }
+      return;
+    }
+    if (!currentRoomId || !myUid) return;
+    db.ref(`rooms/${currentRoomId}/messages`).push(Object.assign({
+      sender: myUid,
+      ts: firebase.database.ServerValue.TIMESTAMP
+    }, payload)).catch(() => {});
+  }
+
+  if (toolTodBtn) {
+    toolTodBtn.addEventListener('click', () => {
+      const item = TOD_PROMPTS[Math.floor(Math.random() * TOD_PROMPTS.length)];
+      sendGameCard({ type: 'tod', kind: item.kind, prompt: item.text });
+    });
+  }
+
+  if (toolWyrBtn) {
+    toolWyrBtn.addEventListener('click', () => {
+      const item = WYR_PROMPTS[Math.floor(Math.random() * WYR_PROMPTS.length)];
+      sendGameCard({ type: 'wyr', prompt: item.q, optA: item.a, optB: item.b });
+    });
+  }
+
+  // 5. Watch Together (Synced YouTube Mini-Player)
+  let watchListenerRef = null;
+
+  function extractYouTubeId(input) {
+    if (!input) return '';
+    const trimmed = input.trim();
+    if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+    const match = trimmed.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+    return match ? match[1] : '';
+  }
+
+  function closeWatchDock() {
+    if (watchIframe) watchIframe.src = '';
+    if (watchDock) watchDock.classList.add('hidden');
+  }
+
+  function wireWatchListener(roomRef) {
+    if (watchListenerRef) watchListenerRef.off();
+    watchListenerRef = roomRef.child('watch');
+    watchListenerRef.on('value', (snap) => {
+      const data = snap.val();
+      if (data && data.videoId) {
+        const targetSrc = `https://www.youtube.com/embed/${data.videoId}?autoplay=1&rel=0`;
+        if (watchIframe && watchIframe.src !== targetSrc) {
+          watchIframe.src = targetSrc;
+        }
+        if (watchDock) watchDock.classList.remove('hidden');
+      } else {
+        closeWatchDock();
+      }
+    });
+  }
+
+  if (toolWatchBtn) {
+    toolWatchBtn.addEventListener('click', () => {
+      if (typeof closePlusMenu === 'function') closePlusMenu();
+      if (watchModal) {
+        watchModal.classList.remove('hidden');
+        if (watchUrlInput) {
+          watchUrlInput.value = '';
+          watchUrlInput.focus();
+        }
+      }
+    });
+  }
+
+  if (watchModalCancel) {
+    watchModalCancel.addEventListener('click', () => {
+      if (watchModal) watchModal.classList.add('hidden');
+    });
+  }
+
+  if (watchModalStart) {
+    watchModalStart.addEventListener('click', () => {
+      const vid = extractYouTubeId(watchUrlInput ? watchUrlInput.value : '');
+      if (!vid) {
+        alert('Please enter a valid YouTube link or 11-character video ID.');
+        return;
+      }
+      if (watchModal) watchModal.classList.add('hidden');
+      if (currentRoomId && !isAiChat) {
+        db.ref(`rooms/${currentRoomId}/watch`).set({
+          videoId: vid,
+          by: myUid,
+          ts: firebase.database.ServerValue.TIMESTAMP
+        }).catch(() => {});
+      }
+    });
+  }
+
+  if (watchCloseBtn) {
+    watchCloseBtn.addEventListener('click', () => {
+      if (currentRoomId && !isAiChat) {
+        db.ref(`rooms/${currentRoomId}/watch`).remove().catch(() => {});
+      } else {
+        closeWatchDock();
+      }
+    });
+  }
+
+  // 6. Shared Live Whiteboard
+  let boardStrokesRef = null;
+  let boardDrawing = false;
+  let lastBoardPt = null;
+
+  function closeBoardDock() {
+    if (boardDock) boardDock.classList.add('hidden');
+    if (liveBoardCanvas) {
+      const ctx = liveBoardCanvas.getContext('2d');
+      if (ctx) ctx.clearRect(0, 0, liveBoardCanvas.width, liveBoardCanvas.height);
+    }
+  }
+
+  function drawBoardSegment(seg) {
+    if (!liveBoardCanvas || !seg) return;
+    const ctx = liveBoardCanvas.getContext('2d');
+    if (!ctx) return;
+    ctx.strokeStyle = seg.color || '#111111';
+    ctx.lineWidth = seg.w || 3;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(seg.x0 * liveBoardCanvas.width, seg.y0 * liveBoardCanvas.height);
+    ctx.lineTo(seg.x1 * liveBoardCanvas.width, seg.y1 * liveBoardCanvas.height);
+    ctx.stroke();
+  }
+
+  function wireBoardListeners(roomRef) {
+    if (boardStrokesRef) boardStrokesRef.off();
+    boardStrokesRef = roomRef.child('board/strokes');
+    boardStrokesRef.on('child_added', (snap) => {
+      const seg = snap.val();
+      if (seg) {
+        if (boardDock && boardDock.classList.contains('hidden')) {
+          boardDock.classList.remove('hidden');
+        }
+        drawBoardSegment(seg);
+      }
+    });
+    boardStrokesRef.on('child_removed', () => {
+      if (liveBoardCanvas) {
+        const ctx = liveBoardCanvas.getContext('2d');
+        if (ctx) ctx.clearRect(0, 0, liveBoardCanvas.width, liveBoardCanvas.height);
+      }
+    });
+  }
+
+  if (toolBoardBtn) {
+    toolBoardBtn.addEventListener('click', () => {
+      if (typeof closePlusMenu === 'function') closePlusMenu();
+      if (boardDock) boardDock.classList.remove('hidden');
+    });
+  }
+
+  if (boardCloseBtn) {
+    boardCloseBtn.addEventListener('click', () => {
+      if (boardDock) boardDock.classList.add('hidden');
+    });
+  }
+
+  if (boardClearBtn) {
+    boardClearBtn.addEventListener('click', () => {
+      if (liveBoardCanvas) {
+        const ctx = liveBoardCanvas.getContext('2d');
+        if (ctx) ctx.clearRect(0, 0, liveBoardCanvas.width, liveBoardCanvas.height);
+      }
+      if (currentRoomId && !isAiChat) {
+        db.ref(`rooms/${currentRoomId}/board/strokes`).remove().catch(() => {});
+      }
+    });
+  }
+
+  if (liveBoardCanvas) {
+    const getNormPt = (e) => {
+      const rect = liveBoardCanvas.getBoundingClientRect();
+      return {
+        x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
+        y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
+      };
+    };
+
+    liveBoardCanvas.addEventListener('pointerdown', (e) => {
+      boardDrawing = true;
+      lastBoardPt = getNormPt(e);
+      liveBoardCanvas.setPointerCapture(e.pointerId);
+    });
+
+    liveBoardCanvas.addEventListener('pointermove', (e) => {
+      if (!boardDrawing || !lastBoardPt) return;
+      const pt = getNormPt(e);
+      const seg = { x0: lastBoardPt.x, y0: lastBoardPt.y, x1: pt.x, y1: pt.y, color: '#111111', w: 3 };
+      drawBoardSegment(seg);
+      lastBoardPt = pt;
+      if (currentRoomId && !isAiChat) {
+        db.ref(`rooms/${currentRoomId}/board/strokes`).push(seg).catch(() => {});
+      }
+    });
+
+    const stopBoardDraw = () => {
+      boardDrawing = false;
+      lastBoardPt = null;
+    };
+    liveBoardCanvas.addEventListener('pointerup', stopBoardDraw);
+    liveBoardCanvas.addEventListener('pointercancel', stopBoardDraw);
+  }
 })();

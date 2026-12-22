@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=13" />
+  <link rel="stylesheet" href="styles.css?v=14" />
 </head>
 <body>
   <!-- Sticky Minimalist StrangerLink Header -->
@@ -193,6 +193,42 @@
           </div>
         </div>
 
+        <!-- Accent Color & Mechanical Sound -->
+        <div class="field-group">
+          <div class="accent-row-header">
+            <label class="field-label">Chat Accent</label>
+            <label class="mech-toggle">
+              <input type="checkbox" id="mech-sound-toggle" />
+              <span>Key clicks</span>
+            </label>
+          </div>
+          <div class="accent-swatches" id="accent-swatches">
+            <button type="button" class="swatch-btn active" data-accent="classic" style="background:#000000" title="Classic Black"></button>
+            <button type="button" class="swatch-btn" data-accent="blue" style="background:#2563EB" title="Ocean Blue"></button>
+            <button type="button" class="swatch-btn" data-accent="emerald" style="background:#059669" title="Emerald"></button>
+            <button type="button" class="swatch-btn" data-accent="sunset" style="background:#EA580C" title="Sunset"></button>
+            <button type="button" class="swatch-btn" data-accent="violet" style="background:#7C3AED" title="Violet"></button>
+          </div>
+        </div>
+
+        <!-- Private 6-Digit Room Code -->
+        <div class="field-group">
+          <label class="field-label">Private Room <span class="field-optional">(with a 6-digit code)</span></label>
+          <div class="private-room-row">
+            <input
+              type="text"
+              id="room-code-input"
+              class="room-code-input"
+              placeholder="Enter 6-digit code"
+              maxlength="6"
+              inputmode="numeric"
+              autocomplete="off"
+            />
+            <button type="button" class="btn-outline-sm" id="join-room-btn">Join</button>
+            <button type="button" class="btn-outline-sm" id="create-room-btn">Create</button>
+          </div>
+        </div>
+
         <!-- 18+ Checkbox -->
         <label class="age-check">
           <input type="checkbox" id="age-confirm" />
@@ -295,6 +331,29 @@
           </button>
         </div>
 
+        <!-- Docked Watch Together Mini-Player -->
+        <div class="watch-dock hidden" id="watch-dock">
+          <div class="game-dock-header">
+            <span class="game-dock-title">📺 Watch Together</span>
+            <button type="button" class="reply-preview-close" id="watch-close-btn" aria-label="Close player">&times;</button>
+          </div>
+          <div class="watch-frame-wrap">
+            <iframe id="watch-iframe" class="watch-iframe" src="" title="Watch Together" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+          </div>
+        </div>
+
+        <!-- Docked Shared Live Whiteboard -->
+        <div class="board-dock hidden" id="board-dock">
+          <div class="game-dock-header">
+            <span class="game-dock-title">🎨 Live Whiteboard (Draw together)</span>
+            <div class="game-dock-actions">
+              <button type="button" class="btn-outline-sm" id="board-clear-btn">Clear</button>
+              <button type="button" class="reply-preview-close" id="board-close-btn" aria-label="Close whiteboard">&times;</button>
+            </div>
+          </div>
+          <canvas id="live-board-canvas" class="live-board-canvas" width="360" height="200"></canvas>
+        </div>
+
         <!-- Docked In-Chat Tic-Tac-Toe Mini-Game -->
         <div class="game-dock hidden" id="game-dock">
           <div class="game-dock-header">
@@ -352,8 +411,20 @@
           <div class="plus-menu-wrap">
             <button type="button" class="btn-plus" id="plus-btn" title="Games, Doodle, Voice & Vanish Mode" disabled>+</button>
             <div class="plus-menu hidden" id="plus-menu">
+              <button type="button" class="plus-menu-item" id="tool-tod-btn">
+                <span>🎡</span><span>Truth or Dare</span>
+              </button>
+              <button type="button" class="plus-menu-item" id="tool-wyr-btn">
+                <span>⚖️</span><span>Would You Rather</span>
+              </button>
               <button type="button" class="plus-menu-item" id="tool-ttt-btn">
                 <span>🎮</span><span>Tic-Tac-Toe</span>
+              </button>
+              <button type="button" class="plus-menu-item" id="tool-board-btn">
+                <span>🖌️</span><span>Live Whiteboard</span>
+              </button>
+              <button type="button" class="plus-menu-item" id="tool-watch-btn">
+                <span>📺</span><span>Watch Together</span>
               </button>
               <button type="button" class="plus-menu-item" id="tool-doodle-btn">
                 <span>🎨</span><span>Doodle Sketch</span>
@@ -540,12 +611,31 @@
     </div>
   </div>
 
+  <!-- ==================== WATCH TOGETHER MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="watch-modal" role="dialog" aria-modal="true" aria-labelledby="watch-modal-title">
+    <div class="modal-card">
+      <h2 id="watch-modal-title" class="modal-title">Watch Together</h2>
+      <p class="modal-desc">Paste a YouTube link or video ID to watch together inside chat.</p>
+      <input
+        type="text"
+        id="watch-url-input"
+        class="friend-name-input"
+        placeholder="https://youtu.be/... or video ID"
+        autocomplete="off"
+      />
+      <div class="modal-actions">
+        <button type="button" class="btn-outline-pill" id="watch-modal-cancel">Cancel</button>
+        <button type="button" class="btn-black-pill" id="watch-modal-start">Play Together</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Hidden audio element for WebRTC Voice Call -->
   <audio id="remote-audio" autoplay playsinline></audio>
 
   <!-- Firebase Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="app.js?v=13"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>
