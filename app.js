@@ -65,10 +65,16 @@
   let searchStartedAt = 0;
   let isMatching = false;
 
+  // Reply & Action Popover state
+  let replyingTo = null; // { id, from, text }
+  let activeActionMsg = null; // { id, from, text, reactions }
+  const msgElements = new Map(); // msgId -> { row, reactionsEl, data }
+
   let skipConfirmPending = false;
   let skipConfirmTimer = null;
   let typingTimeout = null;
   let isTypingSent = false;
+  let lastTypingSoundAt = 0;
   let lastSentAt = 0;
   let soundEnabled = true;
   let audioCtx = null;
@@ -103,12 +109,99 @@
   const messageInput = document.getElementById('message-input');
   const sendBtn = document.getElementById('send-btn');
 
+  // Reply Preview
+  const replyPreview = document.getElementById('reply-preview');
+  const replyPreviewSender = document.getElementById('reply-preview-sender');
+  const replyPreviewText = document.getElementById('reply-preview-text');
+  const replyCancelBtn = document.getElementById('reply-cancel');
+
+  // Action Popover
+  const actionBackdrop = document.getElementById('msg-action-backdrop');
+  const actionPopover = document.getElementById('msg-action-popover');
+  const actionReplyBtn = document.getElementById('action-reply-btn');
+
+  // Modals
   const reportModal = document.getElementById('report-modal');
   const reportCancel = document.getElementById('report-cancel');
   const reportSubmit = document.getElementById('report-submit');
   const safetyBtn = document.getElementById('safety-btn');
   const safetyModal = document.getElementById('safety-modal');
   const safetyClose = document.getElementById('safety-close');
+
+  // ============================================================
+  // PREMIUM PROCEDURAL WEB AUDIO SOUND ENGINE
+  // ============================================================
+  function getAudioCtx() {
+    if (!soundEnabled) return null;
+    try {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        audioCtx = new Ctx();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function playTone(ctx, { type = 'sine', startFreq, endFreq, startTime, duration, volume = 0.08 }) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(startFreq, startTime);
+    if (endFreq && endFreq !== startFreq) {
+      osc.frequency.exponentialRampToValueAtTime(endFreq, startTime + duration);
+    }
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(volume, startTime + Math.min(0.012, duration * 0.25));
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(startTime);
+    osc.stop(startTime + duration + 0.02);
+  }
+
+  function playSound(kind) {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    if (kind === 'match') {
+      // Warm ascending harmonic chime (G5 -> C6)
+      playTone(ctx, { type: 'sine', startFreq: 784, startTime: now, duration: 0.22, volume: 0.075 });
+      playTone(ctx, { type: 'triangle', startFreq: 1046.5, startTime: now + 0.08, duration: 0.28, volume: 0.055 });
+    } else if (kind === 'send') {
+      // Crisp minimalist upward soft pop
+      playTone(ctx, { type: 'sine', startFreq: 420, endFreq: 680, startTime: now, duration: 0.085, volume: 0.055 });
+    } else if (kind === 'receive') {
+      // Soft glassy double-harmonic arrival note (E5 + subtle B5)
+      playTone(ctx, { type: 'sine', startFreq: 659.25, endFreq: 620, startTime: now, duration: 0.16, volume: 0.07 });
+      playTone(ctx, { type: 'sine', startFreq: 987.77, startTime: now + 0.035, duration: 0.18, volume: 0.03 });
+    } else if (kind === 'typing') {
+      // Ultra-subtle tactile tick (throttled every 1.4s)
+      const ms = Date.now();
+      if (ms - lastTypingSoundAt < 1400) return;
+      lastTypingSoundAt = ms;
+      playTone(ctx, { type: 'sine', startFreq: 320, endFreq: 240, startTime: now, duration: 0.04, volume: 0.022 });
+    } else if (kind === 'react') {
+      // Playful crisp bubble blip
+      playTone(ctx, { type: 'sine', startFreq: 520, endFreq: 880, startTime: now, duration: 0.09, volume: 0.055 });
+    } else if (kind === 'end') {
+      // Gentle descending close tone
+      playTone(ctx, { type: 'sine', startFreq: 440, endFreq: 310, startTime: now, duration: 0.2, volume: 0.05 });
+    }
+  }
+
+  soundToggleBtn.addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+    soundIconOn.classList.toggle('hidden', !soundEnabled);
+    soundIconOff.classList.toggle('hidden', soundEnabled);
+    soundToggleBtn.title = soundEnabled ? 'Sound On' : 'Sound Off';
+    if (soundEnabled) playSound('react');
+  });
 
   // ============================================================
   // PRESENCE (LIVE ONLINE COUNTER)
@@ -141,36 +234,6 @@
     myInviteRef.remove();
     leaveQueue();
     joinRoom(invite.roomId, invite.from, invite.region, invite.sharedInterests || []);
-  });
-
-  // Subtle Web Audio ping
-  function playPing(freq = 660, duration = 0.08) {
-    if (!soundEnabled) return;
-    try {
-      if (!audioCtx) {
-        const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!Ctx) return;
-        audioCtx = new Ctx();
-      }
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-      gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + duration);
-    } catch (_) {}
-  }
-
-  soundToggleBtn.addEventListener('click', () => {
-    soundEnabled = !soundEnabled;
-    soundIconOn.classList.toggle('hidden', !soundEnabled);
-    soundIconOff.classList.toggle('hidden', soundEnabled);
-    soundToggleBtn.title = soundEnabled ? 'Sound On' : 'Sound Off';
   });
 
   // Region selection
@@ -231,6 +294,8 @@
   function showLobby() {
     chatState = 'lobby';
     resetSkipConfirm();
+    clearReply();
+    closeActionPopover();
     lobbyView.classList.remove('hidden');
     chatView.classList.add('hidden');
     csFooter.classList.remove('hidden');
@@ -257,6 +322,9 @@
 
   function clearMessages() {
     chatMessages.innerHTML = '';
+    msgElements.clear();
+    clearReply();
+    closeActionPopover();
   }
 
   function scrollToBottom() {
@@ -276,18 +344,198 @@
     scrollToBottom();
   }
 
-  function addChatBubble(sender, text, timestamp) {
+  // ============================================================
+  // REPLY & REACTION POPOVER
+  // ============================================================
+  function setReply(msg) {
+    replyingTo = { id: msg.id, from: msg.from, text: msg.text };
+    replyPreviewSender.textContent = msg.from === myUid ? 'Replying to Yourself' : 'Replying to Stranger';
+    replyPreviewText.textContent = msg.text;
+    replyPreview.classList.remove('hidden');
+    messageInput.focus();
+  }
+
+  function clearReply() {
+    replyingTo = null;
+    replyPreview.classList.add('hidden');
+    replyPreviewText.textContent = '';
+  }
+
+  replyCancelBtn.addEventListener('click', clearReply);
+
+  function openActionPopover(msgData, anchorEl) {
+    if (chatState !== 'connected') return;
+    activeActionMsg = msgData;
+    actionBackdrop.classList.remove('hidden');
+
+    // Position neatly near the message bubble while staying inside viewport
+    const rect = anchorEl.getBoundingClientRect();
+    const popW = 256;
+    const popH = 104;
+
+    let left = rect.left + rect.width / 2 - popW / 2;
+    left = Math.max(12, Math.min(window.innerWidth - popW - 12, left));
+
+    let top = rect.top - popH - 8;
+    if (top < 64) {
+      top = Math.min(window.innerHeight - popH - 16, rect.bottom + 8);
+    }
+
+    actionPopover.style.left = `${left}px`;
+    actionPopover.style.top = `${top}px`;
+
+    // Haptic nudge on supported mobile devices
+    if (navigator.vibrate) {
+      try { navigator.vibrate(15); } catch (_) {}
+    }
+  }
+
+  function closeActionPopover() {
+    activeActionMsg = null;
+    actionBackdrop.classList.add('hidden');
+  }
+
+  actionBackdrop.addEventListener('click', (e) => {
+    if (e.target === actionBackdrop) closeActionPopover();
+  });
+
+  document.querySelectorAll('.emoji-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!activeActionMsg || !currentRoomId) return;
+      toggleReaction(activeActionMsg.id, btn.dataset.emoji);
+      closeActionPopover();
+    });
+  });
+
+  actionReplyBtn.addEventListener('click', () => {
+    if (activeActionMsg) {
+      setReply(activeActionMsg);
+    }
+    closeActionPopover();
+  });
+
+  function toggleReaction(msgId, emoji) {
+    if (!currentRoomId || !msgId) return;
+    const entry = msgElements.get(msgId);
+    const currentMine = entry && entry.data.reactions ? entry.data.reactions[myUid] : null;
+    const ref = db.ref(`rooms/${currentRoomId}/messages/${msgId}/reactions/${myUid}`);
+    if (currentMine === emoji) {
+      ref.remove().catch(() => {});
+    } else {
+      ref.set(emoji).catch(() => {});
+      playSound('react');
+    }
+  }
+
+  function renderReactions(reactionsEl, reactionsObj, msgId) {
+    reactionsEl.innerHTML = '';
+    if (!reactionsObj || typeof reactionsObj !== 'object') return;
+
+    const counts = {};
+    let myEmoji = null;
+    Object.entries(reactionsObj).forEach(([uid, emoji]) => {
+      if (!emoji) return;
+      counts[emoji] = (counts[emoji] || 0) + 1;
+      if (uid === myUid) myEmoji = emoji;
+    });
+
+    Object.entries(counts).forEach(([emoji, count]) => {
+      const pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = `reaction-pill${myEmoji === emoji ? ' mine' : ''}`;
+      pill.textContent = count > 1 ? `${emoji} ${count}` : emoji;
+      pill.addEventListener('click', () => toggleReaction(msgId, emoji));
+      reactionsEl.appendChild(pill);
+    });
+  }
+
+  function addChatBubble(msgId, msgData) {
+    const isMe = msgData.from === myUid;
+    const sender = isMe ? 'me' : 'stranger';
+
     const row = document.createElement('div');
     row.className = `msg-row ${sender}`;
+    row.dataset.msgId = msgId;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'msg-bubble-wrap';
+
     const bubble = document.createElement('div');
     bubble.className = 'msg-bubble';
-    bubble.textContent = text; // XSS-safe
+
+    // Optional quoted reply inside bubble
+    if (msgData.replyTo && msgData.replyTo.text) {
+      const quote = document.createElement('div');
+      quote.className = 'reply-quote';
+      const qSender = document.createElement('span');
+      qSender.className = 'reply-quote-sender';
+      qSender.textContent = msgData.replyTo.from === myUid ? 'You' : 'Stranger';
+      const qText = document.createElement('span');
+      qText.className = 'reply-quote-text';
+      qText.textContent = msgData.replyTo.text;
+      quote.appendChild(qSender);
+      quote.appendChild(qText);
+      bubble.appendChild(quote);
+    }
+
+    const bodyText = document.createElement('div');
+    bodyText.textContent = msgData.text; // XSS-safe
+    bubble.appendChild(bodyText);
+
+    // Desktop hover trigger button (⋯)
+    const hoverBtn = document.createElement('button');
+    hoverBtn.type = 'button';
+    hoverBtn.className = 'msg-hover-trigger';
+    hoverBtn.setAttribute('aria-label', 'Message actions');
+    hoverBtn.textContent = '⋯';
+    hoverBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openActionPopover(msgData, bubble);
+    });
+
+    // Touch-and-hold (mobile) + right-click (desktop)
+    let pressTimer = null;
+    const cancelPress = () => {
+      clearTimeout(pressTimer);
+      pressTimer = null;
+      bubble.classList.remove('pressing');
+    };
+
+    bubble.addEventListener('touchstart', () => {
+      if (chatState !== 'connected') return;
+      bubble.classList.add('pressing');
+      pressTimer = setTimeout(() => {
+        bubble.classList.remove('pressing');
+        openActionPopover(msgData, bubble);
+      }, 380);
+    }, { passive: true });
+    bubble.addEventListener('touchend', cancelPress);
+    bubble.addEventListener('touchmove', cancelPress);
+    bubble.addEventListener('touchcancel', cancelPress);
+
+    bubble.addEventListener('contextmenu', (e) => {
+      if (chatState !== 'connected') return;
+      e.preventDefault();
+      openActionPopover(msgData, bubble);
+    });
+
+    wrap.appendChild(bubble);
+    wrap.appendChild(hoverBtn);
+
+    const reactionsEl = document.createElement('div');
+    reactionsEl.className = 'msg-reactions';
+    renderReactions(reactionsEl, msgData.reactions, msgId);
+
     const meta = document.createElement('div');
     meta.className = 'msg-meta';
-    meta.textContent = `${sender === 'me' ? 'You' : 'Stranger'} • ${formatTime(timestamp)}`;
-    row.appendChild(bubble);
+    meta.textContent = `${isMe ? 'You' : 'Stranger'} • ${formatTime(msgData.ts)}`;
+
+    row.appendChild(wrap);
+    row.appendChild(reactionsEl);
     row.appendChild(meta);
     chatMessages.appendChild(row);
+
+    msgElements.set(msgId, { row, reactionsEl, data: msgData });
     scrollToBottom();
   }
 
@@ -333,7 +581,6 @@
       try { roomRef.child('meta/endedBy').onDisconnect().cancel(); } catch (_) {}
       if (notifyEnd) {
         roomRef.child('meta/endedBy').set(myUid).catch(() => {});
-        // Delete ephemeral messages shortly after ending
         setTimeout(() => {
           roomRef.remove().catch(() => {});
         }, 1200);
@@ -372,10 +619,8 @@
 
     if (!chosen) return;
 
-    // Deterministic tie-breaker: ONLY the user with the larger uid creates the room.
-    // This completely prevents double-claiming and Firebase transaction null-cache bugs!
+    // Deterministic tie-breaker: ONLY the user with the larger uid creates the room
     if (myUid < chosen.uid) {
-      // Wait briefly for the other user to send us an invite; if they don't within 3s, retry.
       clearTimeout(searchRetryTimer);
       searchRetryTimer = setTimeout(() => {
         if (chatState === 'searching' && !isMatching) {
@@ -390,19 +635,16 @@
       const roomId = 'r_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
       const roomRef = db.ref(`rooms/${roomId}`);
 
-      // Remove both users from queue cleanly
       await Promise.all([
         db.ref(`queue/${selectedRegion}/${chosen.uid}`).remove(),
         db.ref(`queue/${selectedRegion}/${myUid}`).remove()
       ]);
 
-      // Double-check we are still searching
       if (chatState !== 'searching') {
         isMatching = false;
         return;
       }
 
-      // Create room metadata
       await roomRef.child('meta').set({
         createdAt: firebase.database.ServerValue.TIMESTAMP,
         region: selectedRegion,
@@ -410,7 +652,6 @@
         endedBy: null
       });
 
-      // Invite the matched stranger
       await db.ref(`invites/${chosen.uid}`).set({
         roomId,
         from: myUid,
@@ -445,43 +686,65 @@
       'Connected with a stranger',
       sharedInterests.length > 0 ? `Shared: ${sharedInterests.join(', ')}` : `Region: ${regionLabel}`
     );
-    addSystemMessage("You're now chatting with a random stranger. Say hi!");
+    addSystemMessage("You're now chatting on StrangerLink. Say hi! (Hold any message to reply or react)");
     if (sharedInterests.length > 0) {
       addSystemMessage(`You both like: ${sharedInterests.join(', ')}`);
     }
-    playPing(740, 0.1);
+    playSound('match');
 
     const roomRef = db.ref(`rooms/${roomId}`);
-    // Mark room ended automatically if we close the tab
     roomRef.child('meta/endedBy').onDisconnect().set(myUid);
 
     // 1. Listen for new messages
     const msgRef = roomRef.child('messages');
     const onMsg = (snap) => {
       const m = snap.val();
+      const id = snap.key;
       if (!m || !m.text) return;
-      if (m.from === myUid) {
-        addChatBubble('me', m.text, m.ts);
-      } else {
+      const msgData = { id, ...m };
+      addChatBubble(id, msgData);
+      if (m.from !== myUid) {
         typingIndicator.classList.add('hidden');
-        addChatBubble('stranger', m.text, m.ts);
-        playPing(520, 0.08);
+        playSound('receive');
       }
     };
     msgRef.on('child_added', onMsg);
     roomListeners.push({ ref: msgRef, event: 'child_added', cb: onMsg });
 
-    // 2. Listen for stranger typing
+    // 2. Listen for reaction updates on existing messages
+    const onMsgChanged = (snap) => {
+      const m = snap.val();
+      const id = snap.key;
+      const entry = msgElements.get(id);
+      if (!entry || !m) return;
+
+      const prevCount = entry.data.reactions ? Object.keys(entry.data.reactions).length : 0;
+      const newCount = m.reactions ? Object.keys(m.reactions).length : 0;
+      entry.data = { id, ...m };
+      renderReactions(entry.reactionsEl, m.reactions, id);
+
+      if (newCount > prevCount) {
+        playSound('react');
+      }
+    };
+    msgRef.on('child_changed', onMsgChanged);
+    roomListeners.push({ ref: msgRef, event: 'child_changed', cb: onMsgChanged });
+
+    // 3. Listen for stranger typing
     const typingRef = roomRef.child(`typing/${partnerUid}`);
     const onTyping = (snap) => {
       if (chatState !== 'connected') return;
-      typingIndicator.classList.toggle('hidden', snap.val() !== true);
-      if (snap.val() === true) scrollToBottom();
+      const isNowTyping = snap.val() === true;
+      typingIndicator.classList.toggle('hidden', !isNowTyping);
+      if (isNowTyping) {
+        playSound('typing');
+        scrollToBottom();
+      }
     };
     typingRef.on('value', onTyping);
     roomListeners.push({ ref: typingRef, event: 'value', cb: onTyping });
 
-    // 3. Listen for chat end
+    // 4. Listen for chat end
     const endedRef = roomRef.child('meta/endedBy');
     const onEnded = (snap) => {
       const who = snap.val();
@@ -498,10 +761,13 @@
     cleanupRoom(false);
     chatState = 'ended';
     isTypingSent = false;
+    clearReply();
+    closeActionPopover();
     typingIndicator.classList.add('hidden');
     reportBtn.classList.add('hidden');
     setComposerEnabled(false);
     resetSkipConfirm();
+    playSound('end');
 
     if (reason === 'stranger_left') {
       setStatus('ended', 'Stranger disconnected', 'Tap "New" to meet someone else');
@@ -549,14 +815,12 @@
       joinedAt: firebase.database.ServerValue.TIMESTAMP
     });
 
-    // Real-time queue listener (instant matching — no polling lag!)
     queueWatchRef = db.ref(`queue/${selectedRegion}`);
     queueWatchCb = (snap) => {
       processQueueSnapshot(snap).catch(() => {});
     };
     queueWatchRef.on('value', queueWatchCb);
 
-    // Fallback timer for users who typed interests (matches anyone after 2.5s)
     if (interests.length > 0) {
       searchRetryTimer = setTimeout(() => {
         if (chatState === 'searching' && !isMatching) {
@@ -576,6 +840,7 @@
       return;
     }
     lobbyError.classList.add('hidden');
+    getAudioCtx(); // unlock audio on user gesture
     startSearch();
   });
 
@@ -607,6 +872,7 @@
   endBtn.addEventListener('click', () => {
     leaveQueue();
     cleanupRoom(true);
+    playSound('end');
     showLobby();
   });
 
@@ -621,12 +887,20 @@
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !chatView.classList.contains('hidden')) {
+      if (!actionBackdrop.classList.contains('hidden')) {
+        closeActionPopover();
+        return;
+      }
       if (!reportModal.classList.contains('hidden')) {
         reportModal.classList.add('hidden');
         return;
       }
       if (!safetyModal.classList.contains('hidden')) {
         safetyModal.classList.add('hidden');
+        return;
+      }
+      if (replyingTo) {
+        clearReply();
         return;
       }
       handleSkipAction();
@@ -651,11 +925,23 @@
     }
 
     lastSentAt = now;
-    db.ref(`rooms/${currentRoomId}/messages`).push({
+    const payload = {
       from: myUid,
       text: check.text,
       ts: firebase.database.ServerValue.TIMESTAMP
-    });
+    };
+
+    if (replyingTo) {
+      payload.replyTo = {
+        id: replyingTo.id,
+        from: replyingTo.from,
+        text: replyingTo.text.slice(0, 140)
+      };
+      clearReply();
+    }
+
+    db.ref(`rooms/${currentRoomId}/messages`).push(payload);
+    playSound('send');
 
     messageInput.value = '';
     if (isTypingSent) {

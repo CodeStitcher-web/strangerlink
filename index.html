@@ -3,87 +3,53 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Strangers | CodeStitcher</title>
-  <meta name="description" content="Talk to a random stranger anonymously. No signup, no history, pure white minimalist real-time chat engineered by CodeStitcher." />
+  <title>StrangerLink | powered by CodeStitcher</title>
+  <meta name="description" content="StrangerLink — Instant anonymous 1-on-1 random text chat. Zero signup, zero history. Powered by CodeStitcher." />
   <meta name="theme-color" content="#FFFFFF" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 </head>
 <body>
-  <!-- Sticky Minimalist CodeStitcher Header -->
+  <!-- Sticky Minimalist StrangerLink Header -->
   <header class="cs-header">
-    <a href="#" class="cs-brand" id="brand-home" aria-label="CodeStitcher Strangers Home">
-      <svg class="cs-anim-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 360" style="background: transparent;">
+    <a href="#" class="cs-brand" id="brand-home" aria-label="StrangerLink Home">
+      <svg class="cs-icon-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360" width="32" height="32" aria-hidden="true">
         <defs>
           <style>
-            .stitch-outline {
+            .sl-cap {
               stroke: #000000;
-              stroke-width: 4.5;
+              stroke-width: 10;
               stroke-linecap: round;
               stroke-linejoin: round;
+              fill: #000000;
             }
-            .capsule-1 {
-              stroke-dasharray: 520;
-              stroke-dashoffset: 520;
-              animation: drawCapsule 8.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-            }
-            .capsule-2 {
-              stroke-dasharray: 520;
-              stroke-dashoffset: 520;
-              animation: drawCapsule 8.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-              animation-delay: 0.2s;
-            }
-            .stitch-cut {
+            .sl-stitch {
               stroke: #ffffff;
-              stroke-width: 7.5;
+              stroke-width: 16;
               stroke-linecap: round;
-              stroke-dasharray: 55;
-              stroke-dashoffset: 55;
-              animation: drawStitch 8.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-              animation-delay: 0.5s;
+              stroke-dasharray: 64;
+              stroke-dashoffset: 64;
+              animation: slStitch 6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
             }
-            .logo-text {
-              font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Helvetica Neue", sans-serif;
-              font-size: 96px;
-              font-weight: 600;
-              letter-spacing: -2.5px;
-              stroke: #000000;
-              stroke-width: 2.2;
-              stroke-dasharray: 600;
-              stroke-dashoffset: 600;
-              animation: drawText 8.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-              animation-delay: 0.4s;
-            }
-            @keyframes drawCapsule {
-              0% { stroke-dashoffset: 520; fill: transparent; }
-              14% { stroke-dashoffset: 0; fill: transparent; }
-              22%, 94% { stroke-dashoffset: 0; fill: #000000; }
-              100% { stroke-dashoffset: 0; fill: transparent; }
-            }
-            @keyframes drawStitch {
-              0%, 8% { stroke-dashoffset: 55; }
-              16%, 94% { stroke-dashoffset: 0; }
-              100% { stroke-dashoffset: 0; }
-            }
-            @keyframes drawText {
-              0% { stroke-dashoffset: 600; fill: transparent; }
-              16% { stroke-dashoffset: 0; fill: transparent; }
-              24%, 94% { stroke-dashoffset: 0; fill: #000000; }
-              100% { stroke-dashoffset: 0; fill: transparent; }
+            @keyframes slStitch {
+              0%, 8% { stroke-dashoffset: 64; }
+              22%, 90% { stroke-dashoffset: 0; }
+              100% { stroke-dashoffset: 64; }
             }
           </style>
         </defs>
         <g transform="translate(180, 180) rotate(45)">
-          <rect class="stitch-outline capsule-1" x="-72" y="-95" width="66" height="150" rx="33" />
-          <rect class="stitch-outline capsule-2" x="6" y="-55" width="66" height="150" rx="33" />
-          <line class="stitch-cut" x1="-20" y1="0" x2="20" y2="0" />
-        </g>
-        <g>
-          <text x="320" y="212" class="stitch-outline logo-text">CodeStitcher</text>
+          <rect class="sl-cap" x="-72" y="-95" width="66" height="150" rx="33" />
+          <rect class="sl-cap" x="6" y="-55" width="66" height="150" rx="33" />
+          <line class="sl-stitch" x1="-22" y1="0" x2="22" y2="0" />
         </g>
       </svg>
+      <div class="brand-text-wrap">
+        <span class="brand-name">StrangerLink</span>
+        <span class="brand-powered">powered by CodeStitcher</span>
+      </div>
     </a>
 
     <div class="cs-header-right">
@@ -110,8 +76,8 @@
     <!-- ==================== LOBBY VIEW ==================== -->
     <section id="lobby-view" class="lobby-section">
       <div class="hero-pill">
-        <span class="pill-tag">ANONYMOUS</span>
-        <span>Zero signup &bull; Ephemeral chat &bull; 18+</span>
+        <span class="pill-tag">STRANGERLINK</span>
+        <span>powered by <strong>CodeStitcher</strong></span>
       </div>
 
       <h1 class="hero-title">Talk to a random stranger.</h1>
@@ -181,7 +147,7 @@
         </div>
         <div class="feature-item">
           <span class="feature-dot"></span>
-          <span>One-tap Skip &amp; Report</span>
+          <span>Hold any message to Reply or React</span>
         </div>
         <div class="feature-item">
           <span class="feature-dot"></span>
@@ -222,6 +188,15 @@
           <span>Stranger is typing...</span>
         </div>
 
+        <!-- Reply Preview Bar -->
+        <div class="reply-preview hidden" id="reply-preview">
+          <div class="reply-preview-body">
+            <div class="reply-preview-sender" id="reply-preview-sender">Replying to Stranger</div>
+            <div class="reply-preview-text" id="reply-preview-text"></div>
+          </div>
+          <button type="button" class="reply-preview-close" id="reply-cancel" aria-label="Cancel reply">&times;</button>
+        </div>
+
         <!-- Composer Bar -->
         <form class="chat-composer" id="chat-form" autocomplete="off">
           <button type="button" class="btn-skip" id="skip-btn" title="Skip to a new stranger (Esc)">
@@ -243,13 +218,35 @@
     </section>
   </main>
 
-  <!-- Minimal CodeStitcher Footer -->
+  <!-- Minimal StrangerLink Footer -->
   <footer class="cs-footer" id="cs-footer">
-    <div>&copy; 2026 CodeStitcher. Anonymous &amp; ephemeral.</div>
+    <div>&copy; 2026 <strong>StrangerLink</strong> &bull; powered by <strong>CodeStitcher</strong></div>
     <div class="cs-footer-links">
       <button type="button" class="footer-link-btn" id="safety-btn">Safety Rules</button>
     </div>
   </footer>
+
+  <!-- ==================== MESSAGE ACTION POPOVER (REACT / REPLY) ==================== -->
+  <div class="action-popover-backdrop hidden" id="msg-action-backdrop">
+    <div class="action-popover" id="msg-action-popover" role="menu">
+      <div class="emoji-row" id="emoji-row">
+        <button type="button" class="emoji-btn" data-emoji="❤️" aria-label="React heart">❤️</button>
+        <button type="button" class="emoji-btn" data-emoji="😂" aria-label="React laugh">😂</button>
+        <button type="button" class="emoji-btn" data-emoji="👍" aria-label="React thumbs up">👍</button>
+        <button type="button" class="emoji-btn" data-emoji="😮" aria-label="React wow">😮</button>
+        <button type="button" class="emoji-btn" data-emoji="😢" aria-label="React sad">😢</button>
+        <button type="button" class="emoji-btn" data-emoji="🔥" aria-label="React fire">🔥</button>
+      </div>
+      <div class="action-divider"></div>
+      <button type="button" class="action-reply-btn" id="action-reply-btn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 17 4 12 9 7"></polyline>
+          <path d="M20 18v-2a4 4 0 0 0-4-4H4"></path>
+        </svg>
+        <span>Reply to message</span>
+      </button>
+    </div>
+  </div>
 
   <!-- ==================== REPORT MODAL ==================== -->
   <div class="modal-backdrop hidden" id="report-modal" role="dialog" aria-modal="true" aria-labelledby="report-title">
@@ -274,10 +271,11 @@
     <div class="modal-card">
       <h2 id="safety-title" class="modal-title">Safety Rules</h2>
       <ul class="safety-list">
-        <li>You must be <strong>18 or older</strong> to use this platform.</li>
+        <li>You must be <strong>18 or older</strong> to use StrangerLink.</li>
         <li>Never share your phone number, address, OTP, password, or social media handles.</li>
         <li>External links and phone numbers are automatically blocked by moderation.</li>
         <li>Chats are ephemeral and deleted immediately once either user leaves.</li>
+        <li>Touch and hold any message to <strong>Reply</strong> or <strong>React</strong>.</li>
         <li>If someone makes you uncomfortable, tap <strong>Next</strong> or <strong>Report</strong> immediately.</li>
       </ul>
       <div class="modal-actions">
@@ -289,6 +287,6 @@
   <!-- Firebase Compat SDK (Zero build step, free forever on GitHub Pages) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="app.js?v=2"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>
