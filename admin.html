@@ -16,10 +16,21 @@
       --ink: #09090b;
       --muted: #71717a;
       --border: #e4e4e7;
+      --soft: #f4f4f5;
+      --header-bg: rgba(255,255,255,0.9);
       --green: #16a34a;
       --blue: #2563eb;
       --amber: #d97706;
       --violet: #7c3aed;
+    }
+    html[data-theme="dark"] {
+      --bg: #09090b;
+      --card: #111114;
+      --ink: #fafafa;
+      --muted: #a1a1aa;
+      --border: #27272a;
+      --soft: #18181b;
+      --header-bg: rgba(17,17,20,0.9);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -100,7 +111,7 @@
     }
     .btn-black:hover { opacity: 0.92; transform: translateY(-1px); }
     .btn-outline {
-      background: #fff;
+      background: var(--card);
       color: var(--ink);
       border: 1px solid var(--border);
       border-radius: 999px;
@@ -110,7 +121,7 @@
       cursor: pointer;
       transition: background 0.15s, border-color 0.15s;
     }
-    .btn-outline:hover { background: #f4f4f5; border-color: #d4d4d8; }
+    .btn-outline:hover { background: var(--soft); border-color: var(--muted); }
     .lock-error { color: #dc2626; font-size: 13px; margin-top: 10px; min-height: 18px; }
 
     /* Dashboard */
@@ -118,7 +129,7 @@
       position: sticky;
       top: 0;
       z-index: 20;
-      background: rgba(255,255,255,0.9);
+      background: var(--header-bg);
       backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
       padding: 12px 20px;
@@ -171,6 +182,8 @@
       padding: 10px 14px;
       border-radius: 12px;
       border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--ink);
       font-size: 13px;
       font-family: inherit;
       outline: none;
@@ -201,7 +214,7 @@
     }
     .mini-pill {
       display: inline-flex; align-items: center; gap: 6px;
-      background: #f4f4f5; color: var(--ink);
+      background: var(--soft); color: var(--ink);
       padding: 4px 10px; border-radius: 999px;
       font-weight: 600; font-size: 12px;
     }
@@ -225,11 +238,11 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      background: #fff;
+      background: var(--card);
       transition: transform 0.18s ease, border-color 0.18s ease;
       animation: fadeUp 0.3s ease both;
     }
-    .user-item:hover { transform: translateY(-1px); border-color: #d4d4d8; }
+    .user-item:hover { transform: translateY(-1px); border-color: var(--muted); }
     .user-id { font-family: monospace; font-size: 13px; font-weight: 700; }
     .user-meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
     .badge {
@@ -244,11 +257,11 @@
     .btn-xs {
       font-size: 11px; font-weight: 700; padding: 5px 10px;
       border-radius: 999px; border: 1px solid var(--border);
-      background: #fff; color: var(--ink); cursor: pointer;
+      background: var(--card); color: var(--ink); cursor: pointer;
     }
     .btn-xs.danger { background: #dc2626; color: #fff; border-color: #dc2626; }
     .btn-xs.danger:hover { opacity: 0.9; }
-    .btn-xs:hover { background: #f4f4f5; }
+    .btn-xs:hover { background: var(--soft); }
     .item-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
     .empty { font-size: 13px; color: var(--muted); padding: 8px 0; }
 
@@ -263,26 +276,26 @@
     }
     .feed-item {
       display: flex; align-items: center; gap: 8px;
-      padding: 6px 10px; background: #fafafa; border-radius: 10px;
-      border: 1px solid #f4f4f5;
+      padding: 6px 10px; background: var(--soft); border-radius: 10px;
+      border: 1px solid var(--border);
     }
     .feed-time { font-family: monospace; color: var(--muted); font-size: 11px; }
 
     /* Modal */
     .modal-backdrop {
       position: fixed; inset: 0; z-index: 100;
-      background: rgba(9,9,11,0.45); backdrop-filter: blur(4px);
+      background: rgba(9,9,11,0.55); backdrop-filter: blur(4px);
       display: flex; align-items: center; justify-content: center; padding: 20px;
     }
     .modal-card {
-      width: 100%; max-width: 520px; background: #fff;
+      width: 100%; max-width: 520px; background: var(--card);
       border-radius: 22px; padding: 22px; border: 1px solid var(--border);
-      box-shadow: 0 24px 60px rgba(0,0,0,0.18);
+      box-shadow: 0 24px 60px rgba(0,0,0,0.22);
     }
     .inspect-msgs {
       max-height: 300px; overflow-y: auto; margin: 14px 0;
       display: flex; flex-direction: column; gap: 8px;
-      padding: 10px; background: #fafafa; border-radius: 14px; border: 1px solid var(--border);
+      padding: 10px; background: var(--soft); border-radius: 14px; border: 1px solid var(--border);
     }
     .inspect-msg { font-size: 13px; line-height: 1.4; }
     .inspect-sender { font-family: monospace; font-weight: 700; font-size: 11px; color: var(--muted); }
@@ -314,6 +327,7 @@
         <span>StrangerLink Command Center</span>
       </div>
       <div class="dash-actions">
+        <button id="theme-toggle-btn" class="btn-outline" type="button">🌙 Dark</button>
         <button id="sound-alert-btn" class="btn-outline" type="button">Alerts: ON</button>
         <button id="clean-stale-btn" class="btn-outline" type="button">Clean Stale</button>
         <button id="export-btn" class="btn-outline" type="button">Export JSON</button>
@@ -517,7 +531,38 @@
       const maintStatus = document.getElementById('maint-status');
 
       const soundAlertBtn = document.getElementById('sound-alert-btn');
+      const themeToggleBtn = document.getElementById('theme-toggle-btn');
       const cleanStaleBtn = document.getElementById('clean-stale-btn');
+
+      // Dark / Light mode toggle
+      function applyAdminTheme(theme) {
+        if (theme === 'dark') {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          if (themeToggleBtn) themeToggleBtn.textContent = '☀️ Light';
+        } else {
+          document.documentElement.removeAttribute('data-theme');
+          if (themeToggleBtn) themeToggleBtn.textContent = '🌙 Dark';
+        }
+        try { localStorage.setItem('sl_admin_theme', theme); } catch (_) {}
+        if (typeof activityChart !== 'undefined' && activityChart) {
+          const isDark = theme === 'dark';
+          activityChart.data.datasets[0].borderColor = isDark ? '#fafafa' : '#09090b';
+          activityChart.data.datasets[0].pointBackgroundColor = isDark ? '#fafafa' : '#09090b';
+          activityChart.options.scales.y.grid.color = isDark ? '#27272a' : '#f4f4f5';
+          activityChart.update();
+        }
+        if (typeof stateChart !== 'undefined' && stateChart) {
+          stateChart.options.plugins.legend.labels.color = theme === 'dark' ? '#d4d4d8' : '#3f3f46';
+          stateChart.update();
+        }
+      }
+      applyAdminTheme(localStorage.getItem('sl_admin_theme') || 'light');
+      if (themeToggleBtn) {
+        themeToggleBtn.addEventListener('click', () => {
+          const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+          applyAdminTheme(cur === 'dark' ? 'light' : 'dark');
+        });
+      }
       const exportBtn = document.getElementById('export-btn');
 
       const inspectModal = document.getElementById('inspect-modal');
