@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <style>
     :root {
       --bg: #fafafa;
@@ -29,6 +30,20 @@
     }
     .hidden { display: none !important; }
 
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(22,163,74,0.65); }
+      70% { box-shadow: 0 0 0 9px rgba(22,163,74,0); }
+      100% { box-shadow: 0 0 0 0 rgba(22,163,74,0); }
+    }
+    @keyframes shimmerDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.25); opacity: 0.75; }
+    }
+
     /* PIN Lock Screen */
     .lock-wrap {
       min-height: 100vh;
@@ -36,16 +51,18 @@
       align-items: center;
       justify-content: center;
       padding: 20px;
+      background: radial-gradient(circle at 50% 0%, #f4f4f5 0%, #fafafa 65%);
     }
     .lock-card {
       width: 100%;
-      max-width: 380px;
+      max-width: 390px;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 24px;
-      padding: 32px 28px;
-      box-shadow: 0 20px 50px rgba(0,0,0,0.06);
+      padding: 34px 28px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.07);
       text-align: center;
+      animation: fadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .lock-badge {
       display: inline-flex;
@@ -53,26 +70,30 @@
       gap: 8px;
       font-size: 12px;
       font-weight: 600;
-      padding: 6px 12px;
+      padding: 6px 13px;
       border-radius: 999px;
       border: 1px solid var(--border);
       margin-bottom: 16px;
     }
-    .lock-card h1 { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
-    .lock-card p { font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+    .lock-card h1 { font-size: 23px; font-weight: 800; margin-bottom: 6px; letter-spacing: -0.5px; }
+    .lock-card p { font-size: 13px; color: var(--muted); margin-bottom: 22px; }
     .pin-input {
       width: 100%;
       padding: 13px 16px;
       border-radius: 14px;
       border: 1px solid var(--border);
       font-size: 18px;
-      letter-spacing: 4px;
+      letter-spacing: 5px;
       text-align: center;
       font-family: monospace;
       outline: none;
       margin-bottom: 12px;
+      transition: border-color 0.2s, box-shadow 0.2s;
     }
-    .pin-input:focus { border-color: var(--ink); }
+    .pin-input:focus {
+      border-color: var(--ink);
+      box-shadow: 0 0 0 4px rgba(9,9,11,0.06);
+    }
     .btn-black {
       width: 100%;
       background: var(--ink);
@@ -83,7 +104,9 @@
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
+      transition: transform 0.15s, opacity 0.15s;
     }
+    .btn-black:hover { opacity: 0.92; transform: translateY(-1px); }
     .btn-outline {
       background: #fff;
       color: var(--ink);
@@ -93,7 +116,9 @@
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
     }
+    .btn-outline:hover { background: #f4f4f5; border-color: #d4d4d8; }
     .lock-error {
       color: #dc2626;
       font-size: 13px;
@@ -106,10 +131,10 @@
       position: sticky;
       top: 0;
       z-index: 20;
-      background: rgba(255,255,255,0.9);
-      backdrop-filter: blur(12px);
+      background: rgba(255,255,255,0.88);
+      backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
-      padding: 14px 20px;
+      padding: 14px 22px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -127,40 +152,99 @@
       height: 10px;
       border-radius: 50%;
       background: var(--green);
-      box-shadow: 0 0 0 0 rgba(22,163,74,0.6);
+      box-shadow: 0 0 0 0 rgba(22,163,74,0.65);
       animation: pulse 1.8s infinite;
-    }
-    @keyframes pulse {
-      0% { box-shadow: 0 0 0 0 rgba(22,163,74,0.6); }
-      70% { box-shadow: 0 0 0 8px rgba(22,163,74,0); }
-      100% { box-shadow: 0 0 0 0 rgba(22,163,74,0); }
     }
     .dash-actions { display: flex; align-items: center; gap: 8px; }
     .container {
-      max-width: 1100px;
+      max-width: 1140px;
       margin: 0 auto;
-      padding: 20px;
+      padding: 22px 20px 44px;
     }
     .stats-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 12px;
-      margin-bottom: 22px;
+      margin-bottom: 20px;
     }
     .stat-card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 18px;
       padding: 16px 18px;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      animation: fadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
-    .stat-lbl { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
-    .stat-val { font-size: 30px; font-weight: 800; margin-top: 6px; letter-spacing: -1px; }
+    .stat-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(0,0,0,0.05);
+    }
+    .stat-lbl {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .stat-val {
+      font-size: 30px;
+      font-weight: 800;
+      margin-top: 6px;
+      letter-spacing: -1px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Charts Grid */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 820px) {
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+    .chart-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px 20px;
+      animation: fadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .chart-box {
+      position: relative;
+      height: 220px;
+      width: 100%;
+    }
+    .mini-bars {
+      display: flex;
+      gap: 12px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid #f4f4f5;
+      font-size: 12px;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+    .mini-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #f4f4f5;
+      color: var(--ink);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 12px;
+    }
+
     .section-card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 20px;
-      padding: 18px;
+      padding: 18px 20px;
       margin-bottom: 18px;
+      animation: fadeUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .section-head {
       display: flex;
@@ -184,6 +268,12 @@
       justify-content: space-between;
       gap: 10px;
       background: #fff;
+      transition: transform 0.18s ease, border-color 0.18s ease;
+      animation: fadeUp 0.3s ease both;
+    }
+    .user-item:hover {
+      transform: translateY(-1px);
+      border-color: #d4d4d8;
     }
     .user-id { font-family: monospace; font-size: 13px; font-weight: 700; }
     .user-meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
@@ -211,7 +301,7 @@
         <span>CREATOR MONITOR</span>
       </div>
       <h1>StrangerLink Admin</h1>
-      <p>Enter your creator PIN to view live active users &amp; rooms.</p>
+      <p>Enter your creator PIN to view live analytics, graphs &amp; active users.</p>
       <form id="pin-form">
         <input id="pin-input" class="pin-input" type="password" inputmode="numeric" placeholder="••••••••" autocomplete="off" autofocus />
         <button type="submit" class="btn-black">Unlock Dashboard</button>
@@ -235,34 +325,63 @@
 
     <main class="container">
       <div class="stats-grid">
-        <div class="stat-card">
+        <div class="stat-card" style="animation-delay:0.02s">
           <div class="stat-lbl">Online Now</div>
           <div class="stat-val" id="stat-online">0</div>
         </div>
-        <div class="stat-card">
+        <div class="stat-card" style="animation-delay:0.06s">
           <div class="stat-lbl">Chatting 1-on-1</div>
           <div class="stat-val" id="stat-chatting" style="color:var(--green)">0</div>
         </div>
-        <div class="stat-card">
+        <div class="stat-card" style="animation-delay:0.10s">
           <div class="stat-lbl">Searching Queue</div>
           <div class="stat-val" id="stat-searching" style="color:var(--amber)">0</div>
         </div>
-        <div class="stat-card">
+        <div class="stat-card" style="animation-delay:0.14s">
           <div class="stat-lbl">With CS AI</div>
           <div class="stat-val" id="stat-ai" style="color:var(--blue)">0</div>
         </div>
-        <div class="stat-card">
+        <div class="stat-card" style="animation-delay:0.18s">
           <div class="stat-lbl">Active Rooms</div>
           <div class="stat-val" id="stat-rooms">0</div>
         </div>
-        <div class="stat-card">
+        <div class="stat-card" style="animation-delay:0.22s">
           <div class="stat-lbl">Total Visits</div>
           <div class="stat-val" id="stat-visits">0</div>
         </div>
-        <div class="stat-card">
+        <div class="stat-card" style="animation-delay:0.26s">
           <div class="stat-lbl">Unique Visitors</div>
           <div class="stat-val" id="stat-unique" style="color:var(--violet)">0</div>
         </div>
+      </div>
+
+      <!-- Live Graphs -->
+      <div class="charts-grid">
+        <section class="chart-card">
+          <div class="section-head">
+            <h2>Live Online Activity</h2>
+            <span class="section-sub">Real-time trend</span>
+          </div>
+          <div class="chart-box">
+            <canvas id="activity-chart"></canvas>
+          </div>
+        </section>
+
+        <section class="chart-card">
+          <div class="section-head">
+            <h2>User States Breakdown</h2>
+            <span class="section-sub" id="device-summary">Live split</span>
+          </div>
+          <div class="chart-box" style="height:185px;">
+            <canvas id="state-chart"></canvas>
+          </div>
+          <div class="mini-bars" id="mini-breakdown">
+            <span class="mini-pill">Mobile: 0</span>
+            <span class="mini-pill">Desktop: 0</span>
+            <span class="mini-pill">BD: 0</span>
+            <span class="mini-pill">Global: 0</span>
+          </div>
+        </section>
       </div>
 
       <section class="section-card">
@@ -308,6 +427,29 @@
       const usersList = document.getElementById('users-list');
       const roomsList = document.getElementById('rooms-list');
       const lastUpdated = document.getElementById('last-updated');
+      const miniBreakdown = document.getElementById('mini-breakdown');
+
+      // Smooth number animation helper
+      const animatedVals = new WeakMap();
+      function animateNumber(el, target) {
+        if (!el) return;
+        const start = animatedVals.get(el) ?? 0;
+        if (start === target) {
+          el.textContent = target.toLocaleString();
+          return;
+        }
+        animatedVals.set(el, target);
+        const dur = 420;
+        const t0 = performance.now();
+        function step(now) {
+          const p = Math.min(1, (now - t0) / dur);
+          const ease = 1 - Math.pow(1 - p, 3);
+          const cur = Math.round(start + (target - start) * ease);
+          el.textContent = cur.toLocaleString();
+          if (p < 1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+      }
 
       async function sha256(str) {
         const buf = new TextEncoder().encode(str);
@@ -316,11 +458,96 @@
       }
 
       let dbInitialized = false;
+      let activityChart = null;
+      let stateChart = null;
+      const trendLabels = [];
+      const trendData = [];
+
+      function initCharts() {
+        if (typeof Chart === 'undefined') return;
+        const actCtx = document.getElementById('activity-chart').getContext('2d');
+        const grad = actCtx.createLinearGradient(0, 0, 0, 220);
+        grad.addColorStop(0, 'rgba(9, 9, 11, 0.16)');
+        grad.addColorStop(1, 'rgba(9, 9, 11, 0.0)');
+
+        activityChart = new Chart(actCtx, {
+          type: 'line',
+          data: {
+            labels: trendLabels,
+            datasets: [{
+              label: 'Online Users',
+              data: trendData,
+              borderColor: '#09090b',
+              borderWidth: 2.5,
+              backgroundColor: grad,
+              fill: true,
+              tension: 0.38,
+              pointRadius: 3,
+              pointBackgroundColor: '#09090b',
+              pointHoverRadius: 5
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 450 },
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: '#71717a', font: { size: 11 } } },
+              y: {
+                beginAtZero: true,
+                ticks: { precision: 0, color: '#71717a', font: { size: 11 } },
+                grid: { color: '#f4f4f5' }
+              }
+            }
+          }
+        });
+
+        const stCtx = document.getElementById('state-chart').getContext('2d');
+        stateChart = new Chart(stCtx, {
+          type: 'doughnut',
+          data: {
+            labels: ['Chatting', 'Searching', 'CS AI', 'Lobby'],
+            datasets: [{
+              data: [0, 0, 0, 1],
+              backgroundColor: ['#16a34a', '#d97706', '#2563eb', '#e4e4e7'],
+              borderWidth: 0,
+              hoverOffset: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '68%',
+            animation: { duration: 500 },
+            plugins: {
+              legend: {
+                position: 'right',
+                labels: { boxWidth: 10, usePointStyle: true, pointStyle: 'circle', color: '#3f3f46', font: { size: 12, weight: '600' } }
+              }
+            }
+          }
+        });
+      }
+
+      function pushTrendPoint(count) {
+        const label = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        trendLabels.push(label);
+        trendData.push(count);
+        if (trendLabels.length > 16) {
+          trendLabels.shift();
+          trendData.shift();
+        }
+        if (activityChart) activityChart.update();
+      }
+
       function startMonitor() {
         lockView.classList.add('hidden');
         dashView.classList.remove('hidden');
         if (dbInitialized) return;
         dbInitialized = true;
+
+        initCharts();
 
         firebase.initializeApp({
           databaseURL: 'https://codestitcher-strangers-default-rtdb.asia-southeast1.firebasedatabase.app'
@@ -339,7 +566,7 @@
           return { cls: 'b-lobby', label: 'In Lobby' };
         }
 
-        function renderUsers() {
+        function renderUsers(recordPoint = false) {
           if (!presenceSnap) return;
           const now = Date.now();
           const active = [];
@@ -352,11 +579,37 @@
           });
 
           active.sort((a, b) => (b.ts || 0) - (a.ts || 0));
-          statOnline.textContent = active.length;
-          statChatting.textContent = active.filter((u) => u.state === 'chatting').length;
-          statSearching.textContent = active.filter((u) => u.state === 'searching' || u.state === 'private-wait').length;
-          statAi.textContent = active.filter((u) => u.state === 'cs-ai').length;
+          const cChat = active.filter((u) => u.state === 'chatting').length;
+          const cSearch = active.filter((u) => u.state === 'searching' || u.state === 'private-wait').length;
+          const cAi = active.filter((u) => u.state === 'cs-ai').length;
+          const cLobby = Math.max(0, active.length - cChat - cSearch - cAi);
+
+          animateNumber(statOnline, active.length);
+          animateNumber(statChatting, cChat);
+          animateNumber(statSearching, cSearch);
+          animateNumber(statAi, cAi);
           lastUpdated.textContent = 'Updated ' + new Date().toLocaleTimeString();
+
+          const mobileCnt = active.filter((u) => u.device === 'Mobile').length;
+          const desktopCnt = active.length - mobileCnt;
+          const bdCnt = active.filter((u) => u.region === 'BD').length;
+          const globalCnt = active.length - bdCnt;
+          if (miniBreakdown) {
+            miniBreakdown.innerHTML =
+              `<span class="mini-pill">Mobile: ${mobileCnt}</span>` +
+              `<span class="mini-pill">Desktop: ${desktopCnt}</span>` +
+              `<span class="mini-pill">BD: ${bdCnt}</span>` +
+              `<span class="mini-pill">Global: ${globalCnt}</span>`;
+          }
+
+          if (stateChart) {
+            const isEmpty = active.length === 0;
+            stateChart.data.datasets[0].data = isEmpty ? [0, 0, 0, 1] : [cChat, cSearch, cAi, cLobby];
+            stateChart.update();
+          }
+          if (recordPoint || trendLabels.length === 0) {
+            pushTrendPoint(active.length);
+          }
 
           usersList.innerHTML = '';
           if (active.length === 0) {
@@ -421,7 +674,7 @@
               }
             });
           }
-          statRooms.textContent = items.length;
+          animateNumber(statRooms, items.length);
           roomsList.innerHTML = '';
           if (items.length === 0) {
             roomsList.innerHTML = '<div class="empty">No active rooms right now.</div>';
@@ -448,15 +701,15 @@
           });
         }
 
-        db.ref('presence').on('value', (s) => { presenceSnap = s; renderUsers(); });
+        db.ref('presence').on('value', (s) => { presenceSnap = s; renderUsers(true); });
         db.ref('rooms').on('value', (s) => { roomsSnap = s; renderRooms(); });
         db.ref('rooms/__privateRooms__').on('value', (s) => { privateSnap = s; renderRooms(); });
         db.ref('rooms/__stats__').on('value', (s) => {
           const st = s.val() || {};
-          if (statVisits) statVisits.textContent = (st.totalVisits || 0).toLocaleString();
-          if (statUnique) statUnique.textContent = (st.uniqueUsers || 0).toLocaleString();
+          animateNumber(statVisits, st.totalVisits || 0);
+          animateNumber(statUnique, st.uniqueUsers || 0);
         });
-        setInterval(renderUsers, 5000);
+        setInterval(() => renderUsers(true), 6000);
       }
 
       if (sessionStorage.getItem(SESSION_KEY) === '1') {
