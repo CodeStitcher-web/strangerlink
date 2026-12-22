@@ -1243,18 +1243,24 @@
     });
   }
 
-  function applyUnsentToUi(msgId, isMine) {
+  function applyUnsentToUi(msgId, isMine, isVanished = false) {
     const entry = msgElements.get(msgId);
     if (!entry) return;
+    if (entry.vanishTimer) {
+      clearInterval(entry.vanishTimer);
+      entry.vanishTimer = null;
+    }
     entry.data.deleted = true;
+    entry.data.vanished = Boolean(isVanished);
     entry.data.text = '';
     entry.data.reactions = null;
     entry.bubble.classList.add('unsent');
     entry.bubble.innerHTML = '';
     const t = document.createElement('div');
-    t.textContent = isMine ? 'You unsent a message' : 'Stranger unsent a message';
+    t.textContent = isVanished ? 'Message vanished' : (isMine ? 'You unsent a message' : 'Stranger unsent a message');
     entry.bubble.appendChild(t);
     entry.reactionsEl.innerHTML = '';
+    if (entry.vanishTag) entry.vanishTag.remove();
     if (entry.receiptEl) entry.receiptEl.textContent = '';
     if (entry.editedEl) entry.editedEl.textContent = '';
     const tr = transcript.find((x) => x.id === msgId);
@@ -1266,7 +1272,7 @@
     if (msgData.deleted) {
       bubble.classList.add('unsent');
       const t = document.createElement('div');
-      t.textContent = msgData.from === myUid ? 'You unsent a message' : 'Stranger unsent a message';
+      t.textContent = msgData.vanished ? 'Message vanished' : (msgData.from === myUid ? 'You unsent a message' : 'Stranger unsent a message');
       bubble.appendChild(t);
       return;
     }
@@ -1309,10 +1315,10 @@
       card.className = 'prompt-card';
       const tag = document.createElement('div');
       tag.className = 'prompt-card-tag';
-      tag.textContent = msgData.kind === 'dare' ? '🎡 DARE' : '🎡 TRUTH';
+      tag.textContent = (msgData.kind || '').toLowerCase() === 'dare' ? '🎡 DARE' : '🎡 TRUTH';
       const q = document.createElement('div');
       q.className = 'prompt-card-q';
-      q.textContent = msgData.text;
+      q.textContent = msgData.text || msgData.prompt || '';
       card.appendChild(tag);
       card.appendChild(q);
       bubble.appendChild(card);
@@ -1425,8 +1431,9 @@
     if (msgData.editedAt && !msgData.deleted) editedEl.textContent = '• Edited';
     meta.appendChild(editedEl);
 
+    let vanishTag = null;
     if (msgData.vanish && !msgData.deleted) {
-      const vanishTag = document.createElement('span');
+      vanishTag = document.createElement('span');
       vanishTag.className = 'vanish-badge';
       vanishTag.textContent = '• ⏳10s';
       meta.appendChild(vanishTag);
@@ -1447,7 +1454,8 @@
     row.appendChild(meta);
     chatMessages.appendChild(row);
 
-    msgElements.set(msgId, { row, bubble, reactionsEl, receiptEl, editedEl, data: msgData });
+    const entryObj = { row, bubble, reactionsEl, receiptEl, editedEl, vanishTag, vanishTimer: null, data: msgData };
+    msgElements.set(msgId, entryObj);
 
     if (!msgData.deleted && !isHistory) {
       totalMsgCount++;
@@ -1455,18 +1463,31 @@
     }
 
     if (msgData.vanish && !msgData.deleted && !isHistory) {
-      setTimeout(() => {
+      let remaining = 10;
+      entryObj.vanishTimer = setInterval(() => {
         const latest = msgElements.get(msgId);
-        if (!latest || latest.data.deleted) return;
-        applyUnsentToUi(msgId, isMe);
-        if (!isAiChat && currentRoomId && isMe) {
-          db.ref(`rooms/${currentRoomId}/messages/${msgId}`).set({
-            from: myUid,
-            ts: msgData.ts || Date.now(),
-            deleted: true
-          }).catch(() => {});
+        if (!latest || latest.data.deleted) {
+          clearInterval(entryObj.vanishTimer);
+          entryObj.vanishTimer = null;
+          return;
         }
-      }, 10000);
+        remaining--;
+        if (remaining > 0) {
+          if (vanishTag) vanishTag.textContent = `• ⏳${remaining}s`;
+        } else {
+          clearInterval(entryObj.vanishTimer);
+          entryObj.vanishTimer = null;
+          applyUnsentToUi(msgId, isMe, true);
+          if (!isAiChat && currentRoomId && isMe) {
+            db.ref(`rooms/${currentRoomId}/messages/${msgId}`).set({
+              from: myUid,
+              ts: msgData.ts || Date.now(),
+              deleted: true,
+              vanished: true
+            }).catch(() => {});
+          }
+        }
+      }, 1000);
     }
 
     if (!isHistory && currentPartnerUid && getFriendById(currentPartnerUid)) {
@@ -1870,7 +1891,7 @@
       entry.data = { id, ...m };
 
       if (m.deleted) {
-        applyUnsentToUi(id, m.from === myUid);
+        applyUnsentToUi(id, m.from === myUid, Boolean(m.vanished));
         if (currentPartnerUid) saveMessageForFriend(currentPartnerUid, { ...entry.data, id });
         return;
       }
@@ -2948,37 +2969,37 @@
   }
 
   function sendGameCard(payload) {
-    if (typeof closePlusMenu === 'function') closePlusMenu();
+    if (plusMenu) plusMenu.classList.add('hidden');
     if (isAiChat) {
-      const id = 'local_' + Date.now();
-      const msgData = Object.assign({ id, sender: myUid, ts: Date.now(), votes: {} }, payload);
-      if (typeof addChatBubble === 'function') addChatBubble(msgData, true);
-      if (typeof askCsAi === 'function') {
-        const promptText = payload.type === 'tod'
-          ? `Let's play Truth or Dare! My card is [${payload.kind}]: "${payload.prompt}". Play along!`
-          : `Would You Rather: Option A "${payload.optA}" OR Option B "${payload.optB}"? Pick one and explain briefly!`;
-        askCsAi(promptText);
-      }
+      const id = 'local_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+      const msgData = Object.assign({ id, from: myUid, ts: Date.now(), votes: {} }, payload);
+      addChatBubble(id, msgData);
+      playSound('send');
+      const promptText = payload.type === 'tod'
+        ? `Let's play Truth or Dare! My card is [${(payload.kind || 'truth').toUpperCase()}]: "${payload.text}". Play along!`
+        : `Would You Rather: Option A "${payload.optA}" OR Option B "${payload.optB}"? Pick one and explain briefly!`;
+      if (typeof handleUserMessageToAi === 'function') handleUserMessageToAi(promptText);
       return;
     }
     if (!currentRoomId || !myUid) return;
     db.ref(`rooms/${currentRoomId}/messages`).push(Object.assign({
-      sender: myUid,
+      from: myUid,
       ts: firebase.database.ServerValue.TIMESTAMP
     }, payload)).catch(() => {});
+    playSound('send');
   }
 
   if (toolTodBtn) {
     toolTodBtn.addEventListener('click', () => {
       const item = TOD_PROMPTS[Math.floor(Math.random() * TOD_PROMPTS.length)];
-      sendGameCard({ type: 'tod', kind: item.kind, prompt: item.text });
+      sendGameCard({ type: 'tod', kind: item.kind.toLowerCase(), text: item.text });
     });
   }
 
   if (toolWyrBtn) {
     toolWyrBtn.addEventListener('click', () => {
       const item = WYR_PROMPTS[Math.floor(Math.random() * WYR_PROMPTS.length)];
-      sendGameCard({ type: 'wyr', prompt: item.q, optA: item.a, optB: item.b });
+      sendGameCard({ type: 'wyr', text: item.q, optA: item.a, optB: item.b });
     });
   }
 
@@ -3017,7 +3038,7 @@
 
   if (toolWatchBtn) {
     toolWatchBtn.addEventListener('click', () => {
-      if (typeof closePlusMenu === 'function') closePlusMenu();
+      if (plusMenu) plusMenu.classList.add('hidden');
       if (watchModal) {
         watchModal.classList.remove('hidden');
         if (watchUrlInput) {
@@ -3111,7 +3132,7 @@
 
   if (toolBoardBtn) {
     toolBoardBtn.addEventListener('click', () => {
-      if (typeof closePlusMenu === 'function') closePlusMenu();
+      if (plusMenu) plusMenu.classList.add('hidden');
       if (boardDock) boardDock.classList.remove('hidden');
     });
   }
