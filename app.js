@@ -53,6 +53,51 @@
     }
   });
 
+  // Live Admin Maintenance Mode enforcement
+  db.ref('rooms/__config__/maintenance').on('value', (snap) => {
+    const cfg = snap.val();
+    let mOv = document.getElementById('cs-maintenance-overlay');
+    if (cfg && cfg.enabled) {
+      try { leaveQueue(); } catch (_) {}
+      if (!mOv) {
+        mOv = document.createElement('div');
+        mOv.id = 'cs-maintenance-overlay';
+        mOv.style.cssText = 'position:fixed;inset:0;z-index:9998;background:#fafafa;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:Inter,sans-serif;';
+        mOv.innerHTML = `<div style="max-width:420px;background:#fff;border:1px solid #e4e4e7;border-radius:24px;padding:32px 24px;box-shadow:0 20px 50px rgba(0,0,0,0.08);">
+          <div style="font-size:34px;margin-bottom:10px;">🛠️</div>
+          <h2 style="font-size:20px;font-weight:800;margin-bottom:8px;color:#09090b;">Scheduled Maintenance</h2>
+          <p id="cs-maint-msg" style="font-size:14px;color:#52525b;line-height:1.5;"></p>
+        </div>`;
+        document.body.appendChild(mOv);
+      }
+      const msgEl = mOv.querySelector('#cs-maint-msg');
+      if (msgEl) {
+        msgEl.textContent = cfg.message || 'StrangerLink is currently updating. Please check back in a few minutes!';
+      }
+    } else if (mOv) {
+      mOv.remove();
+    }
+  });
+
+  // Live Admin Broadcast Banner
+  db.ref('rooms/__broadcast__').on('value', (snap) => {
+    const b = snap.val();
+    let bar = document.getElementById('cs-broadcast-bar');
+    if (b && b.text) {
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'cs-broadcast-bar';
+        bar.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:200;background:#09090b;color:#fff;padding:10px 16px;border-radius:999px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:10px;box-shadow:0 10px 30px rgba(0,0,0,0.18);max-width:92vw;';
+        bar.innerHTML = `<span id="cs-broadcast-txt"></span><button type="button" id="cs-broadcast-close" style="background:none;border:none;color:#a1a1aa;font-size:16px;cursor:pointer;line-height:1;">&times;</button>`;
+        document.body.appendChild(bar);
+        bar.querySelector('#cs-broadcast-close').addEventListener('click', () => bar.remove());
+      }
+      bar.querySelector('#cs-broadcast-txt').textContent = b.text;
+    } else if (bar) {
+      bar.remove();
+    }
+  });
+
   // Track total visits (per session) & unique visitors (per device) for Creator Monitor
   try {
     if (!sessionStorage.getItem('sl_visit_counted')) {
