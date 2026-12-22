@@ -1,0 +1,24 @@
+{
+  "rules": {
+    "presence": {
+      ".read": true,
+      ".write": true
+    },
+    "queue": {
+      ".read": true,
+      ".write": true
+    },
+    "invites": {
+      ".read": true,
+      ".write": true
+    },
+    "rooms": {
+      ".read": true,
+      ".write": true
+    },
+    "reports": {
+      ".read": false,
+      ".write": true
+    }
+  }
+}

@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Strangers | CodeStitcher</title>
+  <meta name="description" content="Talk to a random stranger anonymously. No signup, no history, pure white minimalist real-time chat engineered by CodeStitcher." />
+  <meta name="theme-color" content="#FFFFFF" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Sticky Minimalist CodeStitcher Header -->
+  <header class="cs-header">
+    <a href="#" class="cs-brand" id="brand-home" aria-label="CodeStitcher Strangers Home">
+      <svg class="cs-anim-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 360" style="background: transparent;">
+        <defs>
+          <style>
+            .stitch-outline {
+              stroke: #000000;
+              stroke-width: 4.5;
+              stroke-linecap: round;
+              stroke-linejoin: round;
+            }
+            .capsule-1 {
+              stroke-dasharray: 520;
+              stroke-dashoffset: 520;
+              animation: drawCapsule 8.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+            }
+            .capsule-2 {
+              stroke-dasharray: 520;
+              stroke-dashoffset: 520;
+              animation: drawCapsule 8.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+              animation-delay: 0.2s;
+            }
+            .stitch-cut {
+              stroke: #ffffff;
+              stroke-width: 7.5;
+              stroke-linecap: round;
+              stroke-dasharray: 55;
+              stroke-dashoffset: 55;
+              animation: drawStitch 8.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+              animation-delay: 0.5s;
+            }
+            .logo-text {
+              font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Helvetica Neue", sans-serif;
+              font-size: 96px;
+              font-weight: 600;
+              letter-spacing: -2.5px;
+              stroke: #000000;
+              stroke-width: 2.2;
+              stroke-dasharray: 600;
+              stroke-dashoffset: 600;
+              animation: drawText 8.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+              animation-delay: 0.4s;
+            }
+            @keyframes drawCapsule {
+              0% { stroke-dashoffset: 520; fill: transparent; }
+              14% { stroke-dashoffset: 0; fill: transparent; }
+              22%, 94% { stroke-dashoffset: 0; fill: #000000; }
+              100% { stroke-dashoffset: 0; fill: transparent; }
+            }
+            @keyframes drawStitch {
+              0%, 8% { stroke-dashoffset: 55; }
+              16%, 94% { stroke-dashoffset: 0; }
+              100% { stroke-dashoffset: 0; }
+            }
+            @keyframes drawText {
+              0% { stroke-dashoffset: 600; fill: transparent; }
+              16% { stroke-dashoffset: 0; fill: transparent; }
+              24%, 94% { stroke-dashoffset: 0; fill: #000000; }
+              100% { stroke-dashoffset: 0; fill: transparent; }
+            }
+          </style>
+        </defs>
+        <g transform="translate(180, 180) rotate(45)">
+          <rect class="stitch-outline capsule-1" x="-72" y="-95" width="66" height="150" rx="33" />
+          <rect class="stitch-outline capsule-2" x="6" y="-55" width="66" height="150" rx="33" />
+          <line class="stitch-cut" x1="-20" y1="0" x2="20" y2="0" />
+        </g>
+        <g>
+          <text x="320" y="212" class="stitch-outline logo-text">CodeStitcher</text>
+        </g>
+      </svg>
+    </a>
+
+    <div class="cs-header-right">
+      <div class="online-pill" title="Active users right now">
+        <span class="online-dot"></span>
+        <span id="online-count">1</span> online
+      </div>
+      <button type="button" class="icon-btn" id="sound-toggle" aria-label="Toggle notification sound" title="Sound On">
+        <svg id="sound-icon-on" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <svg id="sound-icon-off" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="cs-main">
+    <!-- ==================== LOBBY VIEW ==================== -->
+    <section id="lobby-view" class="lobby-section">
+      <div class="hero-pill">
+        <span class="pill-tag">ANONYMOUS</span>
+        <span>Zero signup &bull; Ephemeral chat &bull; 18+</span>
+      </div>
+
+      <h1 class="hero-title">Talk to a random stranger.</h1>
+      <p class="hero-sub">
+        Instant 1-on-1 anonymous text conversations. No accounts, no history saved — messages disappear the moment either person leaves.
+      </p>
+
+      <div class="lobby-card">
+        <!-- Region Toggle -->
+        <div class="field-group">
+          <label class="field-label">Region</label>
+          <div class="segmented-control" role="tablist" aria-label="Choose chat region">
+            <button type="button" class="seg-btn active" data-region="BD" id="region-bd">Only Bangladesh</button>
+            <button type="button" class="seg-btn" data-region="GLOBAL" id="region-global">Global</button>
+          </div>
+        </div>
+
+        <!-- Optional Interests -->
+        <div class="field-group">
+          <label class="field-label" for="interest-input">
+            Interests <span class="field-optional">(optional)</span>
+          </label>
+          <div class="tags-box" id="tags-box">
+            <div class="tags-list" id="tags-list"></div>
+            <input
+              type="text"
+              id="interest-input"
+              class="tags-input"
+              placeholder="Add an interest and press Enter..."
+              maxlength="24"
+              autocomplete="off"
+            />
+          </div>
+          <div class="quick-tags">
+            <button type="button" class="quick-chip" data-tag="tech">Tech</button>
+            <button type="button" class="quick-chip" data-tag="gaming">Gaming</button>
+            <button type="button" class="quick-chip" data-tag="music">Music</button>
+            <button type="button" class="quick-chip" data-tag="movies">Movies</button>
+            <button type="button" class="quick-chip" data-tag="study">Study</button>
+            <button type="button" class="quick-chip" data-tag="cricket">Cricket</button>
+          </div>
+        </div>
+
+        <!-- 18+ Checkbox -->
+        <label class="age-check">
+          <input type="checkbox" id="age-confirm" />
+          <span>I confirm I am <strong>18+</strong> and agree to be respectful. Never share personal info, phone numbers, or links.</span>
+        </label>
+
+        <div id="lobby-error" class="lobby-error hidden"></div>
+
+        <!-- Primary Action -->
+        <button type="button" class="btn-black-pill btn-start" id="start-btn">
+          <span>Start Chatting</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+            <polyline points="12 5 19 12 12 19"></polyline>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Minimal Feature Strip -->
+      <div class="feature-strip">
+        <div class="feature-item">
+          <span class="feature-dot"></span>
+          <span>Auto-moderation for links &amp; phone numbers</span>
+        </div>
+        <div class="feature-item">
+          <span class="feature-dot"></span>
+          <span>One-tap Skip &amp; Report</span>
+        </div>
+        <div class="feature-item">
+          <span class="feature-dot"></span>
+          <span>Deleted when chat ends</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== CHAT VIEW ==================== -->
+    <section id="chat-view" class="chat-section hidden" aria-live="polite">
+      <div class="chat-card">
+        <!-- Chat Top Bar -->
+        <div class="chat-topbar">
+          <div class="chat-status-wrap">
+            <span class="status-dot searching" id="chat-status-dot"></span>
+            <div>
+              <div class="chat-status-title" id="chat-status-title">Looking for a stranger...</div>
+              <div class="chat-status-sub" id="chat-status-sub">Region: Only Bangladesh</div>
+            </div>
+          </div>
+
+          <div class="chat-topbar-actions">
+            <button type="button" class="btn-outline-sm hidden" id="report-btn" title="Report & block stranger">
+              Report
+            </button>
+            <button type="button" class="btn-outline-sm" id="end-btn">
+              End
+            </button>
+          </div>
+        </div>
+
+        <!-- Messages Feed -->
+        <div class="chat-messages" id="chat-messages"></div>
+
+        <!-- Typing Indicator -->
+        <div class="typing-row hidden" id="typing-indicator">
+          <span class="typing-dots"><span></span><span></span><span></span></span>
+          <span>Stranger is typing...</span>
+        </div>
+
+        <!-- Composer Bar -->
+        <form class="chat-composer" id="chat-form" autocomplete="off">
+          <button type="button" class="btn-skip" id="skip-btn" title="Skip to a new stranger (Esc)">
+            Next
+          </button>
+          <input
+            type="text"
+            id="message-input"
+            class="chat-input"
+            placeholder="Write a message..."
+            maxlength="800"
+            disabled
+          />
+          <button type="submit" class="btn-black-pill btn-send" id="send-btn" disabled>
+            Send
+          </button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- Minimal CodeStitcher Footer -->
+  <footer class="cs-footer" id="cs-footer">
+    <div>&copy; 2026 CodeStitcher. Anonymous &amp; ephemeral.</div>
+    <div class="cs-footer-links">
+      <button type="button" class="footer-link-btn" id="safety-btn">Safety Rules</button>
+    </div>
+  </footer>
+
+  <!-- ==================== REPORT MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="report-modal" role="dialog" aria-modal="true" aria-labelledby="report-title">
+    <div class="modal-card">
+      <h2 id="report-title" class="modal-title">Report Stranger</h2>
+      <p class="modal-desc">This will end the chat and block this user from matching with you again.</p>
+      <div class="report-reasons">
+        <label class="reason-option"><input type="radio" name="reason" value="Harassment or hate speech" checked /> Harassment or hate speech</label>
+        <label class="reason-option"><input type="radio" name="reason" value="Spam or scam" /> Spam or scam</label>
+        <label class="reason-option"><input type="radio" name="reason" value="Inappropriate content" /> Inappropriate content</label>
+        <label class="reason-option"><input type="radio" name="reason" value="Underage user" /> Underage user</label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-outline-pill" id="report-cancel">Cancel</button>
+        <button type="button" class="btn-black-pill" id="report-submit">Report &amp; Block</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SAFETY MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="safety-modal" role="dialog" aria-modal="true" aria-labelledby="safety-title">
+    <div class="modal-card">
+      <h2 id="safety-title" class="modal-title">Safety Rules</h2>
+      <ul class="safety-list">
+        <li>You must be <strong>18 or older</strong> to use this platform.</li>
+        <li>Never share your phone number, address, OTP, password, or social media handles.</li>
+        <li>External links and phone numbers are automatically blocked by moderation.</li>
+        <li>Chats are ephemeral and deleted immediately once either user leaves.</li>
+        <li>If someone makes you uncomfortable, tap <strong>Next</strong> or <strong>Report</strong> immediately.</li>
+      </ul>
+      <div class="modal-actions">
+        <button type="button" class="btn-black-pill" id="safety-close">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase Compat SDK (Zero build step, free forever on GitHub Pages) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
