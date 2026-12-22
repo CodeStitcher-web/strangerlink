@@ -4,6 +4,7 @@
   "description": "Minimalist anonymous 1-on-1 random text chat platform with CodeStitcher design",
   "main": "server.js",
   "scripts": {
+    "build": "echo Static site ready",
     "start": "node server.js",
     "dev": "node --watch server.js"
   },
