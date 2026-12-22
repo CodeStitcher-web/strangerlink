@@ -534,6 +534,9 @@
       const themeToggleBtn = document.getElementById('theme-toggle-btn');
       const cleanStaleBtn = document.getElementById('clean-stale-btn');
 
+      let activityChart = null;
+      let stateChart = null;
+
       // Dark / Light mode toggle
       function applyAdminTheme(theme) {
         if (theme === 'dark') {
@@ -632,8 +635,6 @@
       }
 
       let dbInitialized = false;
-      let activityChart = null;
-      let stateChart = null;
       const trendLabels = [];
       const trendData = [];
 
@@ -695,6 +696,7 @@
             }
           }
         });
+        applyAdminTheme(localStorage.getItem('sl_admin_theme') || 'light');
       }
 
       function pushTrendPoint(count) {
