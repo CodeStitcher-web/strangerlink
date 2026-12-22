@@ -392,6 +392,7 @@
           const items = [];
           if (roomsSnap) {
             roomsSnap.forEach((c) => {
+              if (c.key === '__stats__' || c.key === '__privateRooms__') return;
               const r = c.val() || {};
               const ended = r.meta && r.meta.endedBy;
               if (!ended) {
@@ -449,8 +450,8 @@
 
         db.ref('presence').on('value', (s) => { presenceSnap = s; renderUsers(); });
         db.ref('rooms').on('value', (s) => { roomsSnap = s; renderRooms(); });
-        db.ref('privateRooms').on('value', (s) => { privateSnap = s; renderRooms(); });
-        db.ref('stats').on('value', (s) => {
+        db.ref('rooms/__privateRooms__').on('value', (s) => { privateSnap = s; renderRooms(); });
+        db.ref('rooms/__stats__').on('value', (s) => {
           const st = s.val() || {};
           if (statVisits) statVisits.textContent = (st.totalVisits || 0).toLocaleString();
           if (statUnique) statUnique.textContent = (st.uniqueUsers || 0).toLocaleString();

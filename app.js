@@ -15,13 +15,13 @@
   try {
     if (!sessionStorage.getItem('sl_visit_counted')) {
       sessionStorage.setItem('sl_visit_counted', '1');
-      db.ref('stats/totalVisits').transaction((cur) => (cur || 0) + 1);
+      db.ref('rooms/__stats__/totalVisits').transaction((cur) => (cur || 0) + 1);
     }
   } catch (_) {}
   try {
     if (!localStorage.getItem('sl_unique_counted')) {
       localStorage.setItem('sl_unique_counted', '1');
-      db.ref('stats/uniqueUsers').transaction((cur) => (cur || 0) + 1);
+      db.ref('rooms/__stats__/uniqueUsers').transaction((cur) => (cur || 0) + 1);
     }
   } catch (_) {}
 
@@ -2912,7 +2912,7 @@
       const code = String(Math.floor(100000 + Math.random() * 900000));
       if (roomCodeInput) roomCodeInput.value = code;
       const roomId = `pr_${code}_${Date.now().toString(36)}`;
-      const pRef = db.ref(`privateRooms/${code}`);
+      const pRef = db.ref(`rooms/__privateRooms__/${code}`);
       pendingPrivateRef = pRef;
 
       try {
@@ -2976,7 +2976,7 @@
       leaveQueue();
       cancelPendingPrivateRoom();
 
-      const pRef = db.ref(`privateRooms/${code}`);
+      const pRef = db.ref(`rooms/__privateRooms__/${code}`);
       try {
         const snap = await pRef.once('value');
         const data = snap.val();
