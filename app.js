@@ -1361,17 +1361,21 @@
 
     const textEl = document.createElement('div');
     if (msgData.from === CS_AI_UID && typeof msgData.text === 'string' && msgData.text.includes('https://')) {
-      const parts = msgData.text.split(/(https:\/\/[^\s]+)/g);
+      const parts = msgData.text.split(/(https:\/\/[^\s<>"']+)/g);
       parts.forEach((part) => {
         if (/^https:\/\//.test(part)) {
+          const m = part.match(/^(https:\/\/[^\s<>"']*?)([.,!?;:)\]]+)?$/);
+          const cleanUrl = m ? m[1] : part;
+          const trailing = m && m[2] ? m[2] : '';
           const a = document.createElement('a');
-          a.href = part;
+          a.href = cleanUrl;
           a.target = '_blank';
           a.rel = 'noopener noreferrer';
           a.className = 'ai-inline-link';
-          a.textContent = part;
+          a.textContent = cleanUrl;
           a.addEventListener('click', (ev) => ev.stopPropagation());
           textEl.appendChild(a);
+          if (trailing) textEl.appendChild(document.createTextNode(trailing));
         } else {
           textEl.appendChild(document.createTextNode(part));
         }
