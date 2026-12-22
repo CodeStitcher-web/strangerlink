@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <link rel="stylesheet" href="styles.css?v=9" />
 </head>
 <body>
   <!-- Sticky Minimalist StrangerLink Header -->
@@ -89,6 +89,10 @@
     </a>
 
     <div class="cs-header-right">
+      <button type="button" class="friends-pill-btn" id="friends-btn" title="Your saved friends">
+        <span>Friends</span>
+        <span class="friends-count-badge hidden" id="friends-count">0</span>
+      </button>
       <div class="online-pill" title="Active users right now">
         <span class="online-dot"></span>
         <span id="online-count">1</span> online
@@ -379,9 +383,52 @@
     </div>
   </div>
 
+  <!-- ==================== SAVE FRIEND NICKNAME MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="friend-name-modal" role="dialog" aria-modal="true" aria-labelledby="friend-name-title">
+    <div class="modal-card">
+      <h2 id="friend-name-title" class="modal-title">Save friend as</h2>
+      <p class="modal-desc" id="friend-name-desc">Give this friend a nickname so you can recognize them in your Friends list.</p>
+      <input
+        type="text"
+        id="friend-name-input"
+        class="friend-name-input"
+        placeholder="e.g. Alex, Riya, Gamer..."
+        maxlength="28"
+        autocomplete="off"
+      />
+      <div class="modal-actions">
+        <button type="button" class="btn-outline-pill" id="friend-name-cancel">Cancel</button>
+        <button type="button" class="btn-black-pill" id="friend-name-save">Save Friend</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== FRIENDS LIST MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="friends-modal" role="dialog" aria-modal="true" aria-labelledby="friends-title">
+    <div class="modal-card">
+      <div class="modal-header-row">
+        <h2 id="friends-title" class="modal-title">Friends</h2>
+        <button type="button" class="reply-preview-close" id="friends-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="friends-list" id="friends-list"></div>
+    </div>
+  </div>
+
+  <!-- ==================== DIRECT FRIEND CHAT INVITE MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="direct-invite-modal" role="dialog" aria-modal="true" aria-labelledby="direct-invite-title">
+    <div class="modal-card">
+      <h2 id="direct-invite-title" class="modal-title">Friend wants to chat</h2>
+      <p class="modal-desc" id="direct-invite-desc">Your friend invited you to a private chat.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn-outline-pill" id="direct-invite-decline">Decline</button>
+        <button type="button" class="btn-black-pill" id="direct-invite-accept">Accept Chat</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Firebase Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>
