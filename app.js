@@ -104,8 +104,8 @@
   const FRIEND_MSG_THRESHOLD = 10;
   const CS_AI_UID = 'cs_ai_assistant';
   const AI_OFFER_DELAY_MS = 15000;
-  // Paste your free Cloudflare Worker proxy URL here (keeps your Gemini key 100% secret!)
-  const CS_AI_PROXY_URL = '';
+  // Cloudflare Worker proxy URL (keeps your Gemini key 100% secret!)
+  const CS_AI_PROXY_URL = 'https://cs-ai.ratul12208108.workers.dev';
   const CS_AI_SYSTEM =
     "You are CS AI, a friendly, witty, casual human-like companion chatting on StrangerLink. " +
     "Your maker/creator is CodeStitcher. " +
