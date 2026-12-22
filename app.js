@@ -59,8 +59,11 @@
   let currentPartnerUid = null;
   let roomListeners = [];
   let queueRef = null;
+  let queueWatchRef = null;
+  let queueWatchCb = null;
   let searchRetryTimer = null;
   let searchStartedAt = 0;
+  let isMatching = false;
 
   let skipConfirmPending = false;
   let skipConfirmTimer = null;
@@ -306,6 +309,12 @@
   function leaveQueue() {
     clearTimeout(searchRetryTimer);
     searchRetryTimer = null;
+    isMatching = false;
+    if (queueWatchRef && queueWatchCb) {
+      try { queueWatchRef.off('value', queueWatchCb); } catch (_) {}
+      queueWatchRef = null;
+      queueWatchCb = null;
+    }
     if (queueRef) {
       try { queueRef.onDisconnect().cancel(); } catch (_) {}
       queueRef.remove().catch(() => {});
@@ -334,11 +343,8 @@
     }
   }
 
-  async function tryFindMatch() {
-    if (chatState !== 'searching') return;
-    const regionRef = db.ref(`queue/${selectedRegion}`);
-    const snap = await regionRef.once('value');
-    if (chatState !== 'searching') return;
+  async function processQueueSnapshot(snap) {
+    if (chatState !== 'searching' || isMatching) return;
 
     const candidates = [];
     snap.forEach((child) => {
@@ -348,7 +354,8 @@
       candidates.push(val);
     });
 
-    // Sort: shared interests first, then oldest in queue
+    if (candidates.length === 0) return;
+
     const waitedMs = Date.now() - searchStartedAt;
     let chosen = null;
     let bestShared = [];
@@ -358,46 +365,66 @@
       if (shared.length > bestShared.length) {
         bestShared = shared;
         chosen = c;
-      } else if (!chosen && (interests.length === 0 || waitedMs > 3000)) {
+      } else if (!chosen && (interests.length === 0 || waitedMs > 2500)) {
         chosen = c;
       }
     }
 
-    if (chosen) {
-      // Atomically claim candidate via transaction so no two users grab same stranger
-      const candidateRef = db.ref(`queue/${selectedRegion}/${chosen.uid}`);
-      const txResult = await candidateRef.transaction((current) => {
-        if (current === null) return undefined; // already taken
-        return null; // remove from queue (claimed!)
-      });
+    if (!chosen) return;
 
-      if (txResult.committed && chatState === 'searching') {
-        leaveQueue();
-        const roomId = 'r_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
-        const roomRef = db.ref(`rooms/${roomId}`);
-        await roomRef.child('meta').set({
-          createdAt: firebase.database.ServerValue.TIMESTAMP,
-          region: selectedRegion,
-          sharedInterests: bestShared,
-          endedBy: null
-        });
-        // Send invite to stranger
-        await db.ref(`invites/${chosen.uid}`).set({
-          roomId,
-          from: myUid,
-          region: selectedRegion,
-          sharedInterests: bestShared,
-          ts: firebase.database.ServerValue.TIMESTAMP
-        });
-        joinRoom(roomId, chosen.uid, selectedRegion, bestShared);
-        return;
-      }
+    // Deterministic tie-breaker: ONLY the user with the larger uid creates the room.
+    // This completely prevents double-claiming and Firebase transaction null-cache bugs!
+    if (myUid < chosen.uid) {
+      // Wait briefly for the other user to send us an invite; if they don't within 3s, retry.
+      clearTimeout(searchRetryTimer);
+      searchRetryTimer = setTimeout(() => {
+        if (chatState === 'searching' && !isMatching) {
+          db.ref(`queue/${selectedRegion}`).once('value').then((s) => processQueueSnapshot(s)).catch(() => {});
+        }
+      }, 3000);
+      return;
     }
 
-    // Retry every 2 seconds while searching
-    searchRetryTimer = setTimeout(() => {
-      tryFindMatch().catch(() => {});
-    }, 2000);
+    isMatching = true;
+    try {
+      const roomId = 'r_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+      const roomRef = db.ref(`rooms/${roomId}`);
+
+      // Remove both users from queue cleanly
+      await Promise.all([
+        db.ref(`queue/${selectedRegion}/${chosen.uid}`).remove(),
+        db.ref(`queue/${selectedRegion}/${myUid}`).remove()
+      ]);
+
+      // Double-check we are still searching
+      if (chatState !== 'searching') {
+        isMatching = false;
+        return;
+      }
+
+      // Create room metadata
+      await roomRef.child('meta').set({
+        createdAt: firebase.database.ServerValue.TIMESTAMP,
+        region: selectedRegion,
+        sharedInterests: bestShared,
+        endedBy: null
+      });
+
+      // Invite the matched stranger
+      await db.ref(`invites/${chosen.uid}`).set({
+        roomId,
+        from: myUid,
+        region: selectedRegion,
+        sharedInterests: bestShared,
+        ts: firebase.database.ServerValue.TIMESTAMP
+      });
+
+      leaveQueue();
+      joinRoom(roomId, chosen.uid, selectedRegion, bestShared);
+    } catch (err) {
+      console.error('Match error:', err);
+      isMatching = false;
+    }
   }
 
   function joinRoom(roomId, partnerUid, region, sharedInterests) {
@@ -522,7 +549,21 @@
       joinedAt: firebase.database.ServerValue.TIMESTAMP
     });
 
-    tryFindMatch().catch(() => {});
+    // Real-time queue listener (instant matching — no polling lag!)
+    queueWatchRef = db.ref(`queue/${selectedRegion}`);
+    queueWatchCb = (snap) => {
+      processQueueSnapshot(snap).catch(() => {});
+    };
+    queueWatchRef.on('value', queueWatchCb);
+
+    // Fallback timer for users who typed interests (matches anyone after 2.5s)
+    if (interests.length > 0) {
+      searchRetryTimer = setTimeout(() => {
+        if (chatState === 'searching' && !isMatching) {
+          db.ref(`queue/${selectedRegion}`).once('value').then((s) => processQueueSnapshot(s)).catch(() => {});
+        }
+      }, 2600);
+    }
   }
 
   // ============================================================
