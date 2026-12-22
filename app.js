@@ -267,6 +267,7 @@
   let vanishMode = false;
   let chatState = 'lobby'; // 'lobby' | 'searching' | 'connected' | 'ended'
   let isAiChat = false;
+  let pendingPrivateRef = null;
   let aiOfferTimer = null;
   let aiCountdownInterval = null;
   let aiOfferCard = null;
@@ -2986,7 +2987,6 @@
   }
 
   // 3. Private 6-Digit Room Code
-  let pendingPrivateRef = null;
   function cancelPendingPrivateRoom() {
     if (pendingPrivateRef) {
       pendingPrivateRef.off();
