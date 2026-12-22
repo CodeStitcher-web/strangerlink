@@ -11,6 +11,18 @@
   firebase.initializeApp(firebaseConfig);
   const db = firebase.database();
 
+  // Persistent anonymous ID so saved friends can see your online status & message you
+  let myUid = '';
+  try {
+    myUid = localStorage.getItem('sl_my_id') || '';
+    if (!myUid) {
+      myUid = 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+      localStorage.setItem('sl_my_id', myUid);
+    }
+  } catch (_) {
+    myUid = 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  }
+
   // Global Admin Block enforcement
   let isSiteBlocked = false;
   function renderBlockedOverlay(blocked, reason) {
@@ -117,18 +129,6 @@
       }).catch(() => {});
     }
   } catch (_) {}
-
-  // Persistent anonymous ID so saved friends can see your online status & message you
-  let myUid = '';
-  try {
-    myUid = localStorage.getItem('sl_my_id') || '';
-    if (!myUid) {
-      myUid = 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-      localStorage.setItem('sl_my_id', myUid);
-    }
-  } catch (_) {
-    myUid = 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-  }
 
   function loadSavedFriends() {
     try {
