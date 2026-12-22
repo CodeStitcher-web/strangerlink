@@ -100,15 +100,21 @@
 
   // Track total visits (per session) & unique visitors (per device) for Creator Monitor
   try {
-    if (!sessionStorage.getItem('sl_visit_counted')) {
-      sessionStorage.setItem('sl_visit_counted', '1');
-      db.ref('rooms/__stats__/totalVisits').transaction((cur) => (cur || 0) + 1);
+    if (!sessionStorage.getItem('sl_v2_visit')) {
+      db.ref('rooms/__stats__/totalVisits').transaction((cur) => (cur || 0) + 1).then((res) => {
+        if (res && res.committed) {
+          try { sessionStorage.setItem('sl_v2_visit', '1'); } catch (_) {}
+        }
+      }).catch(() => {});
     }
   } catch (_) {}
   try {
-    if (!localStorage.getItem('sl_unique_counted')) {
-      localStorage.setItem('sl_unique_counted', '1');
-      db.ref('rooms/__stats__/uniqueUsers').transaction((cur) => (cur || 0) + 1);
+    if (!localStorage.getItem('sl_v2_unique')) {
+      db.ref('rooms/__stats__/uniqueUsers').transaction((cur) => (cur || 0) + 1).then((res) => {
+        if (res && res.committed) {
+          try { localStorage.setItem('sl_v2_unique', '1'); } catch (_) {}
+        }
+      }).catch(() => {});
     }
   } catch (_) {}
 
