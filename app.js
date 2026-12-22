@@ -1813,8 +1813,9 @@
     }
   }
 
-  function joinRoom(roomId, partnerUid, region, sharedInterests) {
+  function joinRoom(roomId, partnerUid, region = 'Global', sharedInterests = []) {
     cleanupRoom(false);
+    showChatView();
     currentRoomId = roomId;
     currentPartnerUid = partnerUid;
     partnerLastReadAt = 0;
@@ -1833,7 +1834,7 @@
     const partnerLabel = savedPartner ? savedPartner.name : 'Stranger';
     typingTextEl.textContent = `${partnerLabel} is typing...`;
 
-    const regionLabel = region === 'BD' ? 'Only Bangladesh' : 'Global';
+    const regionLabel = region === 'BD' ? 'Only Bangladesh' : (region === 'Private' ? 'Private Room' : 'Global');
     setStatus(
       'connected',
       savedPartner ? savedPartner.name : 'Connected with a stranger',
@@ -2066,6 +2067,7 @@
   function handleSkipAction() {
     if (chatState === 'searching') {
       leaveQueue();
+      cancelPendingPrivateRoom();
       showLobby();
       return;
     }
@@ -2870,29 +2872,57 @@
   if (createRoomBtn) {
     createRoomBtn.addEventListener('click', async () => {
       if (!myUid) return;
+      if (lobbyError) lobbyError.classList.add('hidden');
+      getAudioCtx();
+      leaveQueue();
       cancelPendingPrivateRoom();
+
       const code = String(Math.floor(100000 + Math.random() * 900000));
       if (roomCodeInput) roomCodeInput.value = code;
-      const roomId = `pr_${code}`;
+      const roomId = `pr_${code}_${Date.now().toString(36)}`;
       const pRef = db.ref(`privateRooms/${code}`);
       pendingPrivateRef = pRef;
+
       try {
-        await pRef.set({ host: myUid, createdAt: firebase.database.ServerValue.TIMESTAMP });
-        if (typeof searchSubtext !== 'undefined' && searchSubtext) {
-          searchSubtext.textContent = `Private Room Code: ${code} — Share with a friend to join...`;
+        pRef.onDisconnect().remove();
+        await pRef.set({
+          host: myUid,
+          roomId,
+          createdAt: firebase.database.ServerValue.TIMESTAMP
+        });
+
+        cleanupRoom(false);
+        chatState = 'searching';
+        resetSkipConfirm();
+        clearMessages();
+        showChatView();
+        reportBtn.classList.add('hidden');
+        typingIndicator.classList.add('hidden');
+        setComposerEnabled(false);
+        setStatus('searching', `Private Room: ${code}`, 'Share this 6-digit code with a friend');
+        addSystemMessage(`Private Room created! Share code ${code} with your friend to connect.`);
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(() => {
+            showToast(`Room code ${code} copied!`);
+          }).catch(() => {});
         }
-        if (typeof showScreen === 'function') showScreen('searching');
+
         pRef.child('guest').on('value', (snap) => {
           const guestUid = snap.val();
           if (guestUid && guestUid !== myUid) {
             pRef.child('guest').off();
             pendingPrivateRef = null;
             pRef.remove().catch(() => {});
-            if (typeof joinRoom === 'function') joinRoom(roomId, guestUid);
+            joinRoom(roomId, guestUid, 'Private', []);
           }
         });
       } catch (err) {
         console.error('Create private room error:', err);
+        if (lobbyError) {
+          lobbyError.textContent = 'Could not create private room. Please try again.';
+          lobbyError.classList.remove('hidden');
+        }
       }
     });
   }
@@ -2902,21 +2932,38 @@
       if (!myUid || !roomCodeInput) return;
       const code = roomCodeInput.value.replace(/\D/g, '').slice(0, 6);
       if (code.length !== 6) {
+        if (lobbyError) {
+          lobbyError.textContent = 'Please enter a valid 6-digit room code.';
+          lobbyError.classList.remove('hidden');
+        }
         roomCodeInput.focus();
         return;
       }
+      if (lobbyError) lobbyError.classList.add('hidden');
+      getAudioCtx();
+      leaveQueue();
+      cancelPendingPrivateRoom();
+
       const pRef = db.ref(`privateRooms/${code}`);
       try {
         const snap = await pRef.once('value');
         const data = snap.val();
         if (!data || !data.host || data.host === myUid) {
-          alert('Room not found or expired.');
+          if (lobbyError) {
+            lobbyError.textContent = 'Private room not found or expired.';
+            lobbyError.classList.remove('hidden');
+          }
           return;
         }
+        const roomId = data.roomId || `pr_${code}`;
         await pRef.update({ guest: myUid });
-        if (typeof joinRoom === 'function') joinRoom(`pr_${code}`, data.host);
+        joinRoom(roomId, data.host, 'Private', []);
       } catch (err) {
         console.error('Join private room error:', err);
+        if (lobbyError) {
+          lobbyError.textContent = 'Could not join private room. Please try again.';
+          lobbyError.classList.remove('hidden');
+        }
       }
     });
   }
