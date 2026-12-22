@@ -1,12 +1,14 @@
-// Free Cloudflare Worker proxy for StrangerLink CS AI (Gemini 3 Flash Preview)
-// Setup:
-// 1. Go to https://dash.cloudflare.com -> Workers & Pages -> Create Worker
-// 2. Paste this code -> Deploy
-// 3. Worker Settings -> Variables and Secrets -> Add Secret named: GEMINI_API_KEY
-// 4. Copy your Worker URL (e.g. https://cs-ai.yourname.workers.dev) and paste it into CS_AI_PROXY_URL in app.js
+// Free Cloudflare Worker proxy for StrangerLink CS AI
+// Multi-model automatic fallback: maximizes free quota & avoids 429/503 errors!
 
 const ALLOWED_ORIGIN = '*';
-const MODEL = 'gemini-3-flash-preview';
+const MODELS = [
+  'gemini-3.1-flash-lite-preview',
+  'gemini-flash-latest',
+  'gemini-3-flash-preview',
+  'gemma-4-26b-a4b-it',
+  'gemma-4-31b-it'
+];
 
 export default {
   async fetch(request, env) {
@@ -21,33 +23,73 @@ export default {
     }
 
     if (request.method !== 'POST') {
-      return new Response('Method Not Allowed', { status: 405 });
+      return new Response('CS AI Multi-Model Proxy Running', { status: 200 });
     }
 
     try {
       const payload = await request.json();
-      const apiRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': env.GEMINI_API_KEY
-          },
-          body: JSON.stringify({
-            systemInstruction: payload.systemInstruction,
-            contents: payload.contents,
-            generationConfig: {
-              temperature: 0.85,
-              maxOutputTokens: 180
-            }
-          })
-        }
-      );
+      let lastResText = '';
+      let lastStatus = 500;
 
-      const data = await apiRes.text();
-      return new Response(data, {
-        status: apiRes.status,
+      for (const model of MODELS) {
+        const isGemma = model.startsWith('gemma');
+        const reqBody = {
+          contents: isGemma
+            ? [
+                {
+                  role: 'user',
+                  parts: [{ text: (payload.systemInstruction?.parts?.[0]?.text || '') + '\n\nConversation:\n' }]
+                },
+                ...(payload.contents || [])
+              ]
+            : payload.contents,
+          generationConfig: {
+            temperature: 0.85,
+            maxOutputTokens: 350
+          }
+        };
+
+        if (!isGemma && payload.systemInstruction) {
+          reqBody.systemInstruction = payload.systemInstruction;
+        }
+        if (model.includes('gemini-3') || model.includes('2.5')) {
+          reqBody.generationConfig.thinkingConfig = { thinkingBudget: 0 };
+        }
+
+        const apiRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': env.GEMINI_API_KEY
+            },
+            body: JSON.stringify(reqBody)
+          }
+        );
+
+        lastStatus = apiRes.status;
+        lastResText = await apiRes.text();
+
+        // Success! Return immediately
+        if (apiRes.ok) {
+          return new Response(lastResText, {
+            status: 200,
+            headers: {
+              'Content-Type': 'application/json',
+              'Access-Control-Allow-Origin': ALLOWED_ORIGIN
+            }
+          });
+        }
+
+        // If 429 (quota) / 503 (busy) / 404 / 400, try next model automatically
+        if (apiRes.status !== 429 && apiRes.status !== 503 && apiRes.status !== 404 && apiRes.status !== 400) {
+          break;
+        }
+      }
+
+      return new Response(lastResText || JSON.stringify({ error: 'All models busy' }), {
+        status: lastStatus,
         headers: {
           'Content-Type': 'application/json',
           'Access-Control-Allow-Origin': ALLOWED_ORIGIN
