@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=7" />
 </head>
 <body>
   <!-- Sticky Minimalist StrangerLink Header -->
@@ -226,27 +226,20 @@
           </div>
 
           <div class="chat-topbar-actions">
-            <button type="button" class="btn-friend-sm hidden" id="add-friend-btn" title="Send a friend request">
-              + Add Friend
-            </button>
-            <button type="button" class="btn-outline-sm hidden" id="save-chat-btn" title="Download chat as .txt">
-              Save
-            </button>
-            <button type="button" class="btn-outline-sm hidden" id="report-btn" title="Report & block stranger">
-              Report
-            </button>
-            <button type="button" class="btn-outline-sm" id="end-btn">
-              End
-            </button>
-          </div>
-        </div>
-
-        <!-- Incoming Friend Request Banner -->
-        <div class="friend-req-banner hidden" id="friend-req-banner">
-          <span class="friend-req-text" id="friend-req-text">Stranger sent you a friend request!</span>
-          <div class="friend-req-actions">
-            <button type="button" class="btn-outline-sm" id="friend-decline-btn">Ignore</button>
-            <button type="button" class="btn-accept-sm" id="friend-accept-btn">Accept</button>
+            <div class="topbar-menu-wrap">
+              <button type="button" class="icon-btn icon-btn-sm" id="chat-menu-btn" aria-label="Chat options" title="Options">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                  <circle cx="5" cy="12" r="2"></circle>
+                  <circle cx="12" cy="12" r="2"></circle>
+                  <circle cx="19" cy="12" r="2"></circle>
+                </svg>
+              </button>
+              <div class="topbar-menu hidden" id="chat-menu">
+                <button type="button" class="topbar-menu-item hidden" id="save-chat-btn">Save chat (.txt)</button>
+                <button type="button" class="topbar-menu-item danger hidden" id="report-btn">Report &amp; Block</button>
+              </div>
+            </div>
+            <button type="button" class="btn-outline-sm" id="end-btn">End</button>
           </div>
         </div>
 
@@ -261,7 +254,7 @@
         <!-- Typing Indicator -->
         <div class="typing-row hidden" id="typing-indicator">
           <span class="typing-dots"><span></span><span></span><span></span></span>
-          <span>Stranger is typing...</span>
+          <span id="typing-text">Stranger is typing...</span>
         </div>
 
         <!-- Reply Preview Bar -->
@@ -389,6 +382,6 @@
   <!-- Firebase Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

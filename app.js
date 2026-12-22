@@ -51,9 +51,86 @@
   }
 
   // ============================================================
-  // CS AI — HUMAN-LIKE ASSISTANT (MAKER: CODESTITCHER)
+  // CS AI — REAL CONTEXTUAL AI (MAKER: CODESTITCHER)
   // ============================================================
-  const csAiMemory = { turn: 0, lastReply: '' };
+  const CS_AI_SYSTEM_PROMPT =
+    "You are CS AI, a warm, witty, casual human-like friend chatting on StrangerLink. " +
+    "Your maker/creator is CodeStitcher. " +
+    "If anyone asks your name, say 'CS AI'. If anyone asks who made/created you, say 'CodeStitcher'. " +
+    "Reply directly and naturally to what the user actually said — never give generic unrelated answers. " +
+    "Keep replies short (1-2 casual sentences, like texting a friend). " +
+    "Match the user's exact language: if they write Banglish (Bengali in English letters), reply in natural Banglish; if Bengali script, reply in Bengali; if English, reply in English.";
+
+  const csAiMemory = { turn: 0, lastReply: '', history: [] };
+
+  async function fetchSmartCsAiReply(userText) {
+    const raw = String(userText || '').trim();
+    const t = raw.toLowerCase();
+
+    // Exact identity rules so name & maker are ALWAYS 100% accurate
+    if (/(who are you|your name|what('?s| is) your name|tomar nam|nam ki|tumi ke|apni ke|who is this)/i.test(t) &&
+        /(made|maker|creator|built|developer|owner|banaise|banise|baniyeche|kar)/i.test(t)) {
+      return isBanglish(raw)
+        ? "Amar nam CS AI, ar amake CodeStitcher baniyeche!"
+        : "I'm CS AI, and my maker is CodeStitcher!";
+    }
+    if (/(what('?s| is) your name|your name\??|tomar nam|nam ki|naam ki)/i.test(t)) {
+      return isBanglish(raw)
+        ? "Amar nam CS AI! Tomar sathe kotha bole valo lagche."
+        : "My name is CS AI! Nice to meet you.";
+    }
+    if (/(who made you|who created you|who built you|your maker|your creator|your developer|ke banaise|ke banise|ke baniyeche|kar toiri)/i.test(t)) {
+      return isBanglish(raw)
+        ? "Amake CodeStitcher baniyeche!"
+        : "I was made by CodeStitcher!";
+    }
+
+    // Track conversation history (last 10 turns)
+    csAiMemory.history.push({ role: 'user', content: raw });
+    if (csAiMemory.history.length > 10) csAiMemory.history.shift();
+
+    // Primary: Free, zero-key, CORS-enabled Pollinations OpenAI-compatible chat endpoint
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 7500);
+      const res = await fetch('https://text.pollinations.ai/openai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model: 'openai',
+          messages: [
+            { role: 'system', content: CS_AI_SYSTEM_PROMPT },
+            ...csAiMemory.history
+          ],
+          temperature: 0.75
+        })
+      });
+      clearTimeout(timeout);
+
+      if (res.ok) {
+        const data = await res.json();
+        const replyText = data &&
+          data.choices &&
+          data.choices[0] &&
+          data.choices[0].message &&
+          String(data.choices[0].message.content || '').trim();
+
+        if (replyText) {
+          const clean = replyText.slice(0, 420);
+          csAiMemory.history.push({ role: 'assistant', content: clean });
+          return clean;
+        }
+      }
+    } catch (_) {
+      // Fallback below if API is unreachable or times out
+    }
+
+    // Smart local fallback
+    const fallback = generateCsAiReply(raw);
+    csAiMemory.history.push({ role: 'assistant', content: fallback });
+    return fallback;
+  }
 
   function pickNonRepeat(arr) {
     if (arr.length === 1) return arr[0];
@@ -335,19 +412,16 @@
   const chatStatusTitle = document.getElementById('chat-status-title');
   const chatStatusSub = document.getElementById('chat-status-sub');
   const chatTimerEl = document.getElementById('chat-timer');
-  const addFriendBtn = document.getElementById('add-friend-btn');
+  const chatMenuBtn = document.getElementById('chat-menu-btn');
+  const chatMenu = document.getElementById('chat-menu');
   const saveChatBtn = document.getElementById('save-chat-btn');
   const reportBtn = document.getElementById('report-btn');
   const endBtn = document.getElementById('end-btn');
 
-  const friendReqBanner = document.getElementById('friend-req-banner');
-  const friendReqText = document.getElementById('friend-req-text');
-  const friendAcceptBtn = document.getElementById('friend-accept-btn');
-  const friendDeclineBtn = document.getElementById('friend-decline-btn');
-
   const chatMessages = document.getElementById('chat-messages');
   const scrollBottomBtn = document.getElementById('scroll-bottom-btn');
   const typingIndicator = document.getElementById('typing-indicator');
+  const typingTextEl = document.getElementById('typing-text');
   const chatForm = document.getElementById('chat-form');
   const skipBtn = document.getElementById('skip-btn');
   const messageInput = document.getElementById('message-input');
@@ -588,77 +662,129 @@
   }
 
   // ============================================================
-  // ADD FRIEND (UNLOCKS AT 10 TOTAL MESSAGES)
+  // COMPACT TOPBAR MENU (⋯)
   // ============================================================
+  chatMenuBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    chatMenu.classList.toggle('hidden');
+  });
+  document.addEventListener('click', (e) => {
+    if (!chatMenu.classList.contains('hidden') && !chatMenu.contains(e.target) && e.target !== chatMenuBtn) {
+      chatMenu.classList.add('hidden');
+    }
+  });
+  saveChatBtn.addEventListener('click', () => chatMenu.classList.add('hidden'));
+  reportBtn.addEventListener('click', () => chatMenu.classList.add('hidden'));
+
+  // ============================================================
+  // INLINE ADD FRIEND (APPEARS NEAR RECENT MESSAGES AT 10 MSGS)
+  // ============================================================
+  let inlineFriendCard = null;
+  let friendPromptShown = false;
+
   function resetFriendState() {
     totalMsgCount = 0;
     friendStatus = 'none';
-    addFriendBtn.classList.add('hidden');
-    addFriendBtn.classList.remove('pending', 'friends');
-    addFriendBtn.disabled = false;
-    addFriendBtn.textContent = '+ Add Friend';
-    friendReqBanner.classList.add('hidden');
+    friendPromptShown = false;
+    if (inlineFriendCard) {
+      inlineFriendCard.remove();
+      inlineFriendCard = null;
+    }
+  }
+
+  function renderInlineFriendCard(mode) {
+    if (!inlineFriendCard) {
+      inlineFriendCard = document.createElement('div');
+      inlineFriendCard.className = 'inline-friend-card';
+    }
+    inlineFriendCard.classList.remove('is-friends');
+    inlineFriendCard.innerHTML = '';
+
+    if (mode === 'offer') {
+      const label = document.createElement('span');
+      label.textContent = '10 messages exchanged!';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-accept-sm';
+      btn.textContent = '+ Add Friend';
+      btn.addEventListener('click', sendFriendRequest);
+      inlineFriendCard.appendChild(label);
+      inlineFriendCard.appendChild(btn);
+    } else if (mode === 'sent') {
+      const label = document.createElement('span');
+      label.textContent = isAiChat ? 'Friend request sent to CS AI…' : 'Friend request sent • Waiting…';
+      inlineFriendCard.appendChild(label);
+    } else if (mode === 'received') {
+      const label = document.createElement('span');
+      label.innerHTML = '<strong>Stranger</strong> sent a friend request';
+      const actions = document.createElement('span');
+      actions.className = 'inline-friend-actions';
+      const ignoreBtn = document.createElement('button');
+      ignoreBtn.type = 'button';
+      ignoreBtn.className = 'btn-outline-sm';
+      ignoreBtn.textContent = 'Ignore';
+      ignoreBtn.addEventListener('click', () => {
+        if (inlineFriendCard) { inlineFriendCard.remove(); inlineFriendCard = null; }
+        friendStatus = 'none';
+      });
+      const acceptBtn = document.createElement('button');
+      acceptBtn.type = 'button';
+      acceptBtn.className = 'btn-accept-sm';
+      acceptBtn.textContent = 'Accept';
+      acceptBtn.addEventListener('click', () => {
+        if (chatState !== 'connected' || !currentRoomId) return;
+        db.ref(`rooms/${currentRoomId}/friendReq/${myUid}`).set(true).catch(() => {});
+        setFriendsConnected();
+      });
+      actions.appendChild(ignoreBtn);
+      actions.appendChild(acceptBtn);
+      inlineFriendCard.appendChild(label);
+      inlineFriendCard.appendChild(actions);
+    } else if (mode === 'friends') {
+      inlineFriendCard.classList.add('is-friends');
+      inlineFriendCard.textContent = isAiChat
+        ? '✓ You and CS AI are now friends!'
+        : '✓ You and Stranger are now friends!';
+    }
+
+    // Always place near the bottom (right next to the recent messages)
+    chatMessages.appendChild(inlineFriendCard);
+    scrollToBottom(true);
   }
 
   function maybeUnlockAddFriend() {
-    if (chatState !== 'connected') return;
-    if (totalMsgCount >= FRIEND_MSG_THRESHOLD && addFriendBtn.classList.contains('hidden')) {
-      addFriendBtn.classList.remove('hidden');
-      addSystemMessage('You exchanged 10 messages! You can now send an Add Friend request.');
+    if (chatState !== 'connected' || friendPromptShown || friendStatus !== 'none') return;
+    if (totalMsgCount >= FRIEND_MSG_THRESHOLD) {
+      friendPromptShown = true;
+      renderInlineFriendCard('offer');
       playSound('react');
     }
   }
 
   function setFriendsConnected() {
     friendStatus = 'friends';
-    addFriendBtn.classList.remove('hidden', 'pending');
-    addFriendBtn.classList.add('friends');
-    addFriendBtn.disabled = true;
-    addFriendBtn.textContent = 'Friends ✓';
-    friendReqBanner.classList.add('hidden');
-    addSystemMessage(isAiChat
-      ? 'You and CS AI are now friends!'
-      : 'You and Stranger are now friends!');
+    renderInlineFriendCard('friends');
     playSound('match');
   }
 
-  addFriendBtn.addEventListener('click', () => {
+  function sendFriendRequest() {
     if (chatState !== 'connected' || friendStatus !== 'none') return;
+    friendStatus = 'sent';
+    renderInlineFriendCard('sent');
 
     if (isAiChat) {
-      friendStatus = 'sent';
-      addFriendBtn.classList.add('pending');
-      addFriendBtn.disabled = true;
-      addFriendBtn.textContent = 'Requested';
-      addSystemMessage('Friend request sent to CS AI.');
       setTimeout(() => {
         if (chatState === 'connected' && isAiChat) {
           setFriendsConnected();
-          aiSendMessage("Yay, friend request accepted! Whenever you're bored or need help, I'm right here.");
+          aiSendMessage("Request accepted! Whenever you want to talk or need help, just drop by.");
         }
-      }, 1100);
+      }, 950);
       return;
     }
 
     if (!currentRoomId) return;
-    friendStatus = 'sent';
-    addFriendBtn.classList.add('pending');
-    addFriendBtn.disabled = true;
-    addFriendBtn.textContent = 'Requested';
     db.ref(`rooms/${currentRoomId}/friendReq/${myUid}`).set(true).catch(() => {});
-    addSystemMessage('Friend request sent. Waiting for stranger...');
-  });
-
-  friendAcceptBtn.addEventListener('click', () => {
-    if (chatState !== 'connected' || !currentRoomId) return;
-    db.ref(`rooms/${currentRoomId}/friendReq/${myUid}`).set(true).catch(() => {});
-    setFriendsConnected();
-  });
-
-  friendDeclineBtn.addEventListener('click', () => {
-    friendReqBanner.classList.add('hidden');
-    friendStatus = 'none';
-  });
+  }
 
   // ============================================================
   // REGION & INTERESTS
@@ -1153,10 +1279,11 @@
     partnerLastReadAt = 0;
     chatState = 'connected';
     csAiMemory.turn = 0;
+    csAiMemory.history = [];
 
     resetSkipConfirm();
     clearMessages();
-    reportBtn.classList.add('hidden'); // no need to report CS AI
+    reportBtn.classList.add('hidden');
     setComposerEnabled(true);
     startChatTimer();
 
@@ -1164,8 +1291,8 @@
     addSystemMessage("No strangers are free right now — CS AI joined to chat with you.");
     playSound('match');
 
-    // Show typing indicator and introduce naturally like a human
-    typingIndicator.querySelector('span:last-child').textContent = 'CS AI is typing...';
+    // Clean single-line typing indicator
+    typingTextEl.textContent = 'CS AI is typing...';
     typingIndicator.classList.remove('hidden');
     playSound('typing');
     scrollToBottom(true);
@@ -1188,7 +1315,7 @@
     playSound('receive');
   }
 
-  function handleUserMessageToAi(userMsgId, userText) {
+  async function handleUserMessageToAi(userMsgId, userText) {
     // 1. Mark user's message as Seen quickly like a real reader
     setTimeout(() => {
       if (!isAiChat || chatState !== 'connected') return;
@@ -1196,7 +1323,7 @@
       updateAllReadReceipts();
     }, 450);
 
-    // 2. Occasionally react warmly to the user's message
+    // 2. Occasionally react warmly
     if (/(haha|lol|😂|🤣|love|best|awesome|nice)/i.test(userText)) {
       setTimeout(() => {
         if (!isAiChat || chatState !== 'connected') return;
@@ -1210,24 +1337,23 @@
       }, 650);
     }
 
-    // 3. Human-like typing delay
-    const reply = generateCsAiReply(userText);
-    const delay = Math.min(2000, Math.max(700, reply.length * 16));
+    // 3. Show clean single-line typing indicator immediately while AI thinks
+    typingTextEl.textContent = 'CS AI is typing...';
+    typingIndicator.classList.remove('hidden');
+    playSound('typing');
+    scrollToBottom(false);
+
+    const startedAt = Date.now();
+    const reply = await fetchSmartCsAiReply(userText);
+    const elapsed = Date.now() - startedAt;
+    const waitMore = Math.max(0, 750 - elapsed);
 
     clearTimeout(aiReplyTimer);
-    setTimeout(() => {
-      if (!isAiChat || chatState !== 'connected') return;
-      typingIndicator.querySelector('span:last-child').textContent = 'CS AI is typing...';
-      typingIndicator.classList.remove('hidden');
-      playSound('typing');
-      scrollToBottom(false);
-    }, 380);
-
     aiReplyTimer = setTimeout(() => {
       if (!isAiChat || chatState !== 'connected') return;
       typingIndicator.classList.add('hidden');
       aiSendMessage(reply);
-    }, delay);
+    }, waitMore);
   }
 
   // ============================================================
@@ -1372,7 +1498,7 @@
     setComposerEnabled(true);
     startChatTimer();
 
-    typingIndicator.querySelector('span:last-child').textContent = 'Stranger is typing...';
+    typingTextEl.textContent = 'Stranger is typing...';
 
     const regionLabel = region === 'BD' ? 'Only Bangladesh' : 'Global';
     setStatus(
@@ -1463,8 +1589,7 @@
         setFriendsConnected();
       } else if (theyRequested && !iRequested && friendStatus === 'none') {
         friendStatus = 'received';
-        friendReqText.textContent = 'Stranger sent you a friend request!';
-        friendReqBanner.classList.remove('hidden');
+        renderInlineFriendCard('received');
         playSound('react');
       }
     };
@@ -1506,7 +1631,7 @@
     closeActionPopover();
     typingIndicator.classList.add('hidden');
     reportBtn.classList.add('hidden');
-    friendReqBanner.classList.add('hidden');
+    chatMenu.classList.add('hidden');
     setComposerEnabled(false);
     resetSkipConfirm();
     playSound('end');
