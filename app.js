@@ -308,15 +308,6 @@
   const toolTodBtn = document.getElementById('tool-tod-btn');
   const toolWyrBtn = document.getElementById('tool-wyr-btn');
   const toolBoardBtn = document.getElementById('tool-board-btn');
-  const toolWatchBtn = document.getElementById('tool-watch-btn');
-
-  const watchDock = document.getElementById('watch-dock');
-  const watchIframe = document.getElementById('watch-iframe');
-  const watchCloseBtn = document.getElementById('watch-close-btn');
-  const watchModal = document.getElementById('watch-modal');
-  const watchUrlInput = document.getElementById('watch-url-input');
-  const watchModalCancel = document.getElementById('watch-modal-cancel');
-  const watchModalStart = document.getElementById('watch-modal-start');
 
   const boardDock = document.getElementById('board-dock');
   const liveBoardCanvas = document.getElementById('live-board-canvas');
@@ -1547,12 +1538,10 @@
     clearTimeout(aiReplyTimer);
     stopChatTimer();
     closeGameDock();
-    closeWatchDock();
     closeBoardDock();
     cancelVoiceNote();
     endVoiceCall(false);
     doodleModal.classList.add('hidden');
-    watchModal.classList.add('hidden');
     roomListeners.forEach(({ ref, event, cb }) => {
       try { ref.off(event, cb); } catch (_) {}
     });
@@ -1692,7 +1681,6 @@
     reportBtn.classList.add('hidden');
     toolVoiceCallBtn.classList.add('hidden');
     toolBoardBtn.classList.add('hidden');
-    toolWatchBtn.classList.add('hidden');
     setComposerEnabled(true);
     startChatTimer();
 
@@ -1838,7 +1826,6 @@
     reportBtn.classList.remove('hidden');
     toolVoiceCallBtn.classList.remove('hidden');
     toolBoardBtn.classList.remove('hidden');
-    toolWatchBtn.classList.remove('hidden');
     setComposerEnabled(true);
     startChatTimer();
 
@@ -1982,10 +1969,7 @@
     // 8. WebRTC Voice Call signaling listener
     wireCallListeners(roomRef, partnerUid);
 
-    // 9. Watch Together listener
-    wireWatchListener(roomRef);
-
-    // 10. Shared Live Whiteboard listener
+    // 9. Shared Live Whiteboard listener
     wireBoardListeners(roomRef);
 
     publishReadWatermark();
@@ -3007,87 +2991,7 @@
     });
   }
 
-  // 5. Watch Together (Synced YouTube Mini-Player)
-  let watchListenerRef = null;
-
-  function extractYouTubeId(input) {
-    if (!input) return '';
-    const trimmed = input.trim();
-    if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
-    const match = trimmed.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-    return match ? match[1] : '';
-  }
-
-  function closeWatchDock() {
-    if (watchIframe) watchIframe.src = '';
-    if (watchDock) watchDock.classList.add('hidden');
-  }
-
-  function wireWatchListener(roomRef) {
-    if (watchListenerRef) watchListenerRef.off();
-    watchListenerRef = roomRef.child('watch');
-    watchListenerRef.on('value', (snap) => {
-      const data = snap.val();
-      if (data && data.videoId) {
-        const targetSrc = `https://www.youtube.com/embed/${data.videoId}?autoplay=1&rel=0`;
-        if (watchIframe && watchIframe.src !== targetSrc) {
-          watchIframe.src = targetSrc;
-        }
-        if (watchDock) watchDock.classList.remove('hidden');
-      } else {
-        closeWatchDock();
-      }
-    });
-  }
-
-  if (toolWatchBtn) {
-    toolWatchBtn.addEventListener('click', () => {
-      if (plusMenu) plusMenu.classList.add('hidden');
-      if (watchModal) {
-        watchModal.classList.remove('hidden');
-        if (watchUrlInput) {
-          watchUrlInput.value = '';
-          watchUrlInput.focus();
-        }
-      }
-    });
-  }
-
-  if (watchModalCancel) {
-    watchModalCancel.addEventListener('click', () => {
-      if (watchModal) watchModal.classList.add('hidden');
-    });
-  }
-
-  if (watchModalStart) {
-    watchModalStart.addEventListener('click', () => {
-      const vid = extractYouTubeId(watchUrlInput ? watchUrlInput.value : '');
-      if (!vid) {
-        alert('Please enter a valid YouTube link or 11-character video ID.');
-        return;
-      }
-      if (watchModal) watchModal.classList.add('hidden');
-      if (currentRoomId && !isAiChat) {
-        db.ref(`rooms/${currentRoomId}/watch`).set({
-          videoId: vid,
-          by: myUid,
-          ts: firebase.database.ServerValue.TIMESTAMP
-        }).catch(() => {});
-      }
-    });
-  }
-
-  if (watchCloseBtn) {
-    watchCloseBtn.addEventListener('click', () => {
-      if (currentRoomId && !isAiChat) {
-        db.ref(`rooms/${currentRoomId}/watch`).remove().catch(() => {});
-      } else {
-        closeWatchDock();
-      }
-    });
-  }
-
-  // 6. Shared Live Whiteboard
+  // 5. Shared Live Whiteboard
   let boardStrokesRef = null;
   let boardDrawing = false;
   let lastBoardPt = null;

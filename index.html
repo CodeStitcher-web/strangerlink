@@ -331,17 +331,6 @@
           </button>
         </div>
 
-        <!-- Docked Watch Together Mini-Player -->
-        <div class="watch-dock hidden" id="watch-dock">
-          <div class="game-dock-header">
-            <span class="game-dock-title">📺 Watch Together</span>
-            <button type="button" class="reply-preview-close" id="watch-close-btn" aria-label="Close player">&times;</button>
-          </div>
-          <div class="watch-frame-wrap">
-            <iframe id="watch-iframe" class="watch-iframe" src="" title="Watch Together" allow="autoplay; encrypted-media" allowfullscreen></iframe>
-          </div>
-        </div>
-
         <!-- Docked Shared Live Whiteboard -->
         <div class="board-dock hidden" id="board-dock">
           <div class="game-dock-header">
@@ -422,9 +411,6 @@
               </button>
               <button type="button" class="plus-menu-item" id="tool-board-btn">
                 <span>🖌️</span><span>Live Whiteboard</span>
-              </button>
-              <button type="button" class="plus-menu-item" id="tool-watch-btn">
-                <span>📺</span><span>Watch Together</span>
               </button>
               <button type="button" class="plus-menu-item" id="tool-doodle-btn">
                 <span>🎨</span><span>Doodle Sketch</span>
@@ -611,31 +597,12 @@
     </div>
   </div>
 
-  <!-- ==================== WATCH TOGETHER MODAL ==================== -->
-  <div class="modal-backdrop hidden" id="watch-modal" role="dialog" aria-modal="true" aria-labelledby="watch-modal-title">
-    <div class="modal-card">
-      <h2 id="watch-modal-title" class="modal-title">Watch Together</h2>
-      <p class="modal-desc">Paste a YouTube link or video ID to watch together inside chat.</p>
-      <input
-        type="text"
-        id="watch-url-input"
-        class="friend-name-input"
-        placeholder="https://youtu.be/... or video ID"
-        autocomplete="off"
-      />
-      <div class="modal-actions">
-        <button type="button" class="btn-outline-pill" id="watch-modal-cancel">Cancel</button>
-        <button type="button" class="btn-black-pill" id="watch-modal-start">Play Together</button>
-      </div>
-    </div>
-  </div>
-
   <!-- Hidden audio element for WebRTC Voice Call -->
   <audio id="remote-audio" autoplay playsinline></audio>
 
   <!-- Firebase Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="app.js?v=16"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>
