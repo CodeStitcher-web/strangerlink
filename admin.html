@@ -730,6 +730,7 @@
         let reportsSnap = null;
         let statsObj = {};
         let blockedMap = {};
+        let strikesMap = {};
         let maintEnabled = false;
         let prevReportCount = -1;
         let knownUids = new Set();
@@ -837,6 +838,14 @@
             badge.textContent = bInfo.label;
             right.appendChild(badge);
 
+            const st = strikesMap[u.uid];
+            if (st && st.count > 0) {
+              const stBadge = document.createElement('span');
+              stBadge.className = 'badge b-red';
+              stBadge.textContent = `⚠️ ${st.count}/5`;
+              right.appendChild(stBadge);
+            }
+
             const isBlocked = Boolean(blockedMap[u.uid]);
             const blkBtn = document.createElement('button');
             blkBtn.type = 'button';
@@ -883,7 +892,7 @@
           const items = [];
           if (roomsSnap) {
             roomsSnap.forEach((c) => {
-              if (['__stats__', '__privateRooms__', '__reports__', '__blocked__', '__broadcast__', '__config__'].includes(c.key)) return;
+              if (['__stats__', '__privateRooms__', '__reports__', '__blocked__', '__broadcast__', '__config__', '__strikes__'].includes(c.key)) return;
               const r = c.val() || {};
               const ended = r.meta && r.meta.endedBy;
               if (!ended) {
@@ -1153,6 +1162,10 @@
           blockedMap = s.val() || {};
           renderBlocked();
           renderReports();
+          renderUsers(false);
+        });
+        db.ref('rooms/__strikes__').on('value', (s) => {
+          strikesMap = s.val() || {};
           renderUsers(false);
         });
         db.ref('rooms/__stats__').on('value', (s) => {

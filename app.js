@@ -232,30 +232,97 @@
   // ============================================================
   // SAFETY & MODERATION FILTER
   // ============================================================
-  const URL_REGEX = /(https?:\/\/|www\.|[a-z0-9-]+\.(com|net|org|bd|io|me|gg|xyz|info|link|live|app|site|co)\b|t\.me\/|wa\.me\/|bit\.ly\/)/i;
-  const PHONE_REGEX = /(\+?880\s?1[3-9]\d{8})|(\b01[3-9][\s\-]?\d{2}[\s\-]?\d{6}\b)|(\+?\d[\d\s\-().]{8,}\d)/;
+  const URL_MASK_REGEX = /(https?:\/\/\S+|www\.\S+|t\.me\/\S+|wa\.me\/\S+|bit\.ly\/\S+|[a-z0-9-]+\.(?:com|net|org|bd|io|me|gg|xyz|info|link|live|app|site|co|tk|ml|ga)(?:\/\S*)?)/gi;
+  const PHONE_MASK_REGEX = /(?:\+?880\s?1[3-9]\d{8}|\b01[3-9][\s\-]?\d{2}[\s\-]?\d{6}\b|\+?\d[\d\s\-().]{7,}\d)/g;
   const BANNED_WORDS = [
-    'nude', 'nudes', 'porn', 'xxx', 'sexchat', 'camgirl',
+    'fuck', 'fucking', 'fucker', 'motherfucker', 'bitch', 'asshole', 'bastard',
+    'dick', 'cock', 'pussy', 'cunt', 'whore', 'slut', 'porn', 'nude', 'nudes',
+    'xxx', 'sex', 'sexy', 'sexchat', 'horny', 'boobs', 'tits', 'blowjob',
+    'handjob', 'masturbate', 'cum', 'dildo', 'camgirl', 'rape', 'nsfw', 'onlyfans',
+    'magi', 'maagi', 'khanki', 'madarchod', 'banchod', 'behenchod', 'bhosdi',
+    'chuda', 'chudi', 'chodo', 'choda', 'chod', 'bara', 'bichi', 'bokachoda',
+    'haramjada', 'kuttar baccha', 'shala', 'shali', 'randi', 'veshya', 'noti',
+    'nangta', 'dudh', 'chumu', 'bal', 'gud', 'dhon',
+    'ল্যাংটা', 'চোদা', 'মাগি', 'খানকি', 'মাদারচোদ', 'বাল', 'ধোন', 'গুদ', 'নগ্ন', 'সেক্স',
     'scam', 'otp', 'bkash pin', 'nagad pin', 'bank password'
   ];
 
+  function escapeRegex(s) {
+    return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  const BANNED_WORD_REGEXES = BANNED_WORDS.map((w) => {
+    const isAscii = /^[a-z0-9 ]+$/i.test(w);
+    return isAscii
+      ? new RegExp(`\\b${escapeRegex(w)}\\b`, 'gi')
+      : new RegExp(escapeRegex(w), 'gi');
+  });
+
+  let myStrikes = 0;
+  try { myStrikes = Number(localStorage.getItem('sl_my_strikes') || '0') || 0; } catch (_) {}
+
+  function recordStrike(violations) {
+    myStrikes++;
+    try { localStorage.setItem('sl_my_strikes', String(myStrikes)); } catch (_) {}
+    const reasonStr = violations.join(', ');
+    if (typeof db !== 'undefined' && myUid) {
+      db.ref(`rooms/__strikes__/${myUid}`).set({
+        count: myStrikes,
+        lastReason: reasonStr,
+        lastAt: firebase.database.ServerValue.TIMESTAMP
+      }).catch(() => {});
+      if (myStrikes >= 5) {
+        db.ref(`rooms/__blocked__/${myUid}`).set({
+          reason: `Auto-blocked after ${myStrikes} moderation strikes (${reasonStr})`,
+          blockedAt: firebase.database.ServerValue.TIMESTAMP
+        }).catch(() => {});
+      }
+    }
+    return myStrikes;
+  }
+
   function moderateMessage(rawText) {
-    const text = String(rawText || '').trim();
-    if (!text) return { ok: false, reason: 'Message cannot be empty.' };
-    if (text.length > 800) {
+    const orig = String(rawText || '').trim();
+    if (!orig) return { ok: false, reason: 'Message cannot be empty.' };
+    if (orig.length > 800) {
       return { ok: false, reason: 'Message is too long (max 800 characters).' };
     }
-    if (URL_REGEX.test(text)) {
-      return { ok: false, reason: 'For your safety, external links are blocked.' };
+
+    let masked = orig;
+    const violations = [];
+
+    if (URL_MASK_REGEX.test(masked)) {
+      URL_MASK_REGEX.lastIndex = 0;
+      masked = masked.replace(URL_MASK_REGEX, '***');
+      violations.push('Link');
     }
-    if (PHONE_REGEX.test(text)) {
-      return { ok: false, reason: 'For your safety, phone numbers are blocked.' };
+    URL_MASK_REGEX.lastIndex = 0;
+
+    if (PHONE_MASK_REGEX.test(masked)) {
+      PHONE_MASK_REGEX.lastIndex = 0;
+      masked = masked.replace(PHONE_MASK_REGEX, '***');
+      violations.push('Mobile Number');
     }
-    const lower = text.toLowerCase();
-    if (BANNED_WORDS.some((w) => lower.includes(w))) {
-      return { ok: false, reason: 'Message blocked by safety moderation.' };
-    }
-    return { ok: true, text };
+    PHONE_MASK_REGEX.lastIndex = 0;
+
+    let hitWord = false;
+    BANNED_WORD_REGEXES.forEach((rx) => {
+      rx.lastIndex = 0;
+      if (rx.test(masked)) {
+        hitWord = true;
+        rx.lastIndex = 0;
+        masked = masked.replace(rx, '***');
+      }
+      rx.lastIndex = 0;
+    });
+    if (hitWord) violations.push('Profanity / Explicit');
+
+    return {
+      ok: true,
+      text: masked,
+      flagged: violations.length > 0,
+      violations
+    };
   }
 
   // ============================================================
@@ -1970,6 +2037,53 @@
     }
   }
 
+  function renderFlagReportPrompt(senderUid, senderNum, flagReason) {
+    if (!senderUid || senderUid === myUid) return;
+    const card = document.createElement('div');
+    card.className = 'friend-request-card';
+    const who = isPrivateGroup && senderNum ? `Stranger ${senderNum}` : 'Stranger';
+    const label = document.createElement('span');
+    label.textContent = `⚠️ ${who}'s message contained filtered content (${flagReason || 'policy violation'}). Report this user?`;
+
+    const actions = document.createElement('div');
+    actions.className = 'friend-request-actions';
+
+    const ignoreBtn = document.createElement('button');
+    ignoreBtn.type = 'button';
+    ignoreBtn.className = 'btn-outline-sm';
+    ignoreBtn.textContent = 'Ignore';
+    ignoreBtn.addEventListener('click', () => card.remove());
+
+    const repBtn = document.createElement('button');
+    repBtn.type = 'button';
+    repBtn.className = 'btn-accept-sm';
+    repBtn.style.background = '#dc2626';
+    repBtn.textContent = 'Report User';
+    repBtn.addEventListener('click', () => {
+      db.ref('rooms/__reports__').push({
+        reporter: myUid,
+        reported: senderUid,
+        reason: `Auto-flagged: ${flagReason || 'Abuse / Link / Number'}`,
+        roomId: currentRoomId || '',
+        ts: firebase.database.ServerValue.TIMESTAMP
+      }).catch(() => {});
+      card.remove();
+      showToast('Report submitted to admins.');
+      if (!isPrivateGroup) {
+        blockedUids.add(senderUid);
+        cleanupRoom(true);
+        endUiAsDisconnected('reported');
+      }
+    });
+
+    actions.appendChild(ignoreBtn);
+    actions.appendChild(repBtn);
+    card.appendChild(label);
+    card.appendChild(actions);
+    chatMessages.appendChild(card);
+    scrollToBottom(true);
+  }
+
   function joinRoom(roomId, partnerUid, region = 'Global', sharedInterests = []) {
     cleanupRoom(false);
     showChatView();
@@ -2023,6 +2137,7 @@
         typingIndicator.classList.add('hidden');
         playSound('receive');
         publishReadWatermark();
+        if (m.flagged) renderFlagReportPrompt(m.from, m.senderNum, m.flagReason);
       }
     };
     msgRef.on('child_added', onMsg);
@@ -2351,6 +2466,12 @@
     };
     if (isPrivateGroup && myPrivateNum) {
       payload.senderNum = myPrivateNum;
+    }
+    if (check.flagged) {
+      payload.flagged = true;
+      payload.flagReason = check.violations.join(', ');
+      const count = recordStrike(check.violations);
+      addSystemMessage(`⚠️ Filtered (${payload.flagReason}) → masked as ***. Strike ${count}/5.`, 'warning');
     }
 
     if (replyingTo) {
@@ -3096,6 +3217,7 @@
       if (m.from !== myUid && !m.deleted) {
         typingIndicator.classList.add('hidden');
         playSound('receive');
+        if (m.flagged) renderFlagReportPrompt(m.from, m.senderNum, m.flagReason);
       }
     };
     msgRef.on('child_added', onMsg);
