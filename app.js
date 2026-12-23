@@ -1131,6 +1131,7 @@
   }
 
   friendsBtn.addEventListener('click', () => {
+    pushAppHistoryState('friends');
     renderFriendsList();
     friendsModal.classList.remove('hidden');
   });
@@ -1309,11 +1310,57 @@
     typingIndicator.classList.add('hidden');
   }
 
+  function pushAppHistoryState(name) {
+    try {
+      window.history.pushState({ slView: name }, '');
+    } catch (_) {}
+  }
+
   function showChatView() {
+    if (chatView.classList.contains('hidden')) {
+      pushAppHistoryState('chat');
+    }
     lobbyView.classList.add('hidden');
     chatView.classList.remove('hidden');
     csFooter.classList.add('hidden');
   }
+
+  window.addEventListener('popstate', () => {
+    if (typeof actionBackdrop !== 'undefined' && actionBackdrop && !actionBackdrop.classList.contains('hidden')) {
+      closeActionPopover();
+      return;
+    }
+    if (typeof friendNameModal !== 'undefined' && friendNameModal && !friendNameModal.classList.contains('hidden')) {
+      closeFriendNamePrompt();
+      return;
+    }
+    if (typeof friendsModal !== 'undefined' && friendsModal && !friendsModal.classList.contains('hidden')) {
+      friendsModal.classList.add('hidden');
+      return;
+    }
+    if (typeof reportModal !== 'undefined' && reportModal && !reportModal.classList.contains('hidden')) {
+      reportModal.classList.add('hidden');
+      return;
+    }
+    if (typeof safetyModal !== 'undefined' && safetyModal && !safetyModal.classList.contains('hidden')) {
+      safetyModal.classList.add('hidden');
+      return;
+    }
+    if (typeof doodleModal !== 'undefined' && doodleModal && !doodleModal.classList.contains('hidden')) {
+      doodleModal.classList.add('hidden');
+      return;
+    }
+    if (typeof boardDock !== 'undefined' && boardDock && !boardDock.classList.contains('hidden')) {
+      closeBoardDock();
+      return;
+    }
+    if (!chatView.classList.contains('hidden')) {
+      leaveQueue();
+      if (typeof cancelPendingPrivateRoom === 'function') cancelPendingPrivateRoom();
+      cleanupRoom(true);
+      showLobby();
+    }
+  });
 
   function setStatus(mode, title, sub) {
     chatStatusDot.className = `status-dot ${mode}`;
@@ -3899,7 +3946,9 @@
           icon: './icon.svg',
           badge: './icon.svg',
           tag,
-          renotify: true
+          renotify: true,
+          silent: false,
+          vibrate: [200, 100, 200]
         });
       }).catch(() => {
         try { new Notification(title || 'StrangerLink', { body: displayBody, icon: './icon.svg', tag }); } catch (_) {}

@@ -1,10 +1,10 @@
-const CACHE_NAME = 'strangerlink-v18';
+const CACHE_NAME = 'strangerlink-v19';
 const DB_URL = 'https://codestitcher-strangers-default-rtdb.asia-southeast1.firebasedatabase.app';
 const ASSETS = [
   './',
   './index.html',
   './styles.css?v=14',
-  './app.js?v=35',
+  './app.js?v=36',
   './icon.svg',
   './manifest.json'
 ];
@@ -59,7 +59,10 @@ self.addEventListener('push', (event) => {
       icon: './icon.svg',
       badge: './icon.svg',
       tag: 'sl-bg-push',
-      renotify: true
+      renotify: true,
+      silent: false,
+      vibrate: [200, 100, 200],
+      actions: [{ action: 'open', title: 'Open Chat' }]
     });
   };
   event.waitUntil(show());
