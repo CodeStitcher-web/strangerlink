@@ -197,10 +197,20 @@
         <div class="field-group">
           <div class="accent-row-header">
             <label class="field-label">Chat Accent</label>
-            <label class="mech-toggle">
-              <input type="checkbox" id="mech-sound-toggle" />
-              <span>Key clicks</span>
-            </label>
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+              <label class="mech-toggle">
+                <input type="checkbox" id="mech-sound-toggle" />
+                <span>Key clicks</span>
+              </label>
+              <label class="mech-toggle">
+                <input type="checkbox" id="notif-toggle" checked />
+                <span>Alerts</span>
+              </label>
+              <label class="mech-toggle">
+                <input type="checkbox" id="notif-privacy-toggle" />
+                <span>Hide preview</span>
+              </label>
+            </div>
           </div>
           <div class="accent-swatches" id="accent-swatches">
             <button type="button" class="swatch-btn active" data-accent="classic" style="background:#000000" title="Classic Black"></button>
@@ -603,6 +613,6 @@
   <!-- Firebase Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="app.js?v=30"></script>
+  <script src="app.js?v=31"></script>
 </body>
 </html>

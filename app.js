@@ -670,11 +670,18 @@
     if (!friendsModal.classList.contains('hidden')) renderFriendsList();
   }
 
+  let wasConnectedOnce = false;
   db.ref('.info/connected').on('value', (snap) => {
     if (snap.val() === true) {
       presenceRef.onDisconnect().remove();
       myInviteRef.onDisconnect().remove();
       sendHeartbeat();
+      if (wasConnectedOnce) {
+        showToast('Back online!');
+      }
+      wasConnectedOnce = true;
+    } else if (wasConnectedOnce) {
+      showToast('Reconnecting...');
     }
   });
 
@@ -707,6 +714,10 @@
       directInviteDesc.textContent = `${friend.name} wants to start a private chat with you.`;
       directInviteModal.classList.remove('hidden');
       playSound('match');
+      if (typeof haptic === 'function') haptic(35);
+      if (typeof sendAppNotification === 'function') {
+        sendAppNotification(friend.name, `${friend.name} wants to chat with you!`, `invite_${invite.from}`);
+      }
       return;
     }
 
@@ -1605,6 +1616,41 @@
       openActionPopover(latest ? latest.data : msgData, bubble);
     });
 
+    // Mobile Swipe-Right to Reply
+    let swStartX = 0;
+    let swStartY = 0;
+    let swActive = false;
+    bubble.addEventListener('touchstart', (e) => {
+      if (chatState !== 'connected' || e.touches.length !== 1) return;
+      const latest = msgElements.get(msgId);
+      if (latest && latest.data.deleted) return;
+      swStartX = e.touches[0].clientX;
+      swStartY = e.touches[0].clientY;
+      swActive = true;
+    }, { passive: true });
+    bubble.addEventListener('touchmove', (e) => {
+      if (!swActive || e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - swStartX;
+      const dy = Math.abs(e.touches[0].clientY - swStartY);
+      if (dy > 28) { swActive = false; bubble.style.transform = ''; return; }
+      if (dx > 8 && dx < 68) {
+        bubble.style.transform = `translateX(${dx}px)`;
+      }
+    }, { passive: true });
+    bubble.addEventListener('touchend', (e) => {
+      if (!swActive) return;
+      swActive = false;
+      const endX = e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : swStartX;
+      bubble.style.transform = '';
+      if (endX - swStartX > 46) {
+        const latest = msgElements.get(msgId);
+        if (latest && !latest.data.deleted && typeof startReplyTo === 'function') {
+          if (typeof haptic === 'function') haptic(16);
+          startReplyTo(latest.data);
+        }
+      }
+    }, { passive: true });
+
     wrap.appendChild(bubble);
 
     const reactionsEl = document.createElement('div');
@@ -2148,6 +2194,10 @@
         playSound('receive');
         publishReadWatermark();
         if (m.flagged) renderFlagReportPrompt(m.from, m.senderNum, m.flagReason);
+        if (document.visibilityState !== 'visible' && typeof sendAppNotification === 'function') {
+          const senderName = savedPartner ? savedPartner.name : 'Stranger';
+          sendAppNotification(senderName, m.text || 'Sent an attachment', `msg_${currentRoomId}`);
+        }
       }
     };
     msgRef.on('child_added', onMsg);
@@ -3229,6 +3279,10 @@
         typingIndicator.classList.add('hidden');
         playSound('receive');
         if (m.flagged) renderFlagReportPrompt(m.from, m.senderNum, m.flagReason);
+        if (document.visibilityState !== 'visible' && typeof sendAppNotification === 'function') {
+          const sName = m.senderNum ? `Stranger ${m.senderNum}` : 'Private Room';
+          sendAppNotification(`Room ${code} • ${sName}`, m.text || 'Sent an attachment', `msg_${currentRoomId}`);
+        }
       }
     };
     msgRef.on('child_added', onMsg);
@@ -3562,5 +3616,147 @@
     };
     liveBoardCanvas.addEventListener('pointerup', stopBoardDraw);
     liveBoardCanvas.addEventListener('pointercancel', stopBoardDraw);
+  }
+
+  // =========================================================================
+  // PWA Professional Features: Notifications, Badging, Haptics, WakeLock, Invite Link
+  // =========================================================================
+  function haptic(ms = 14) {
+    try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) {}
+  }
+
+  const notifToggle = document.getElementById('notif-toggle');
+  const notifPrivacyToggle = document.getElementById('notif-privacy-toggle');
+  let notifEnabled = localStorage.getItem('sl_notif_on') !== '0';
+  let notifPrivacy = localStorage.getItem('sl_notif_priv') === '1';
+  let unreadBadgeCount = 0;
+
+  if (notifToggle) {
+    notifToggle.checked = notifEnabled;
+    notifToggle.addEventListener('change', async () => {
+      notifEnabled = notifToggle.checked;
+      localStorage.setItem('sl_notif_on', notifEnabled ? '1' : '0');
+      if (notifEnabled && 'Notification' in window && Notification.permission === 'default') {
+        try { await Notification.requestPermission(); } catch (_) {}
+      }
+    });
+  }
+  if (notifPrivacyToggle) {
+    notifPrivacyToggle.checked = notifPrivacy;
+    notifPrivacyToggle.addEventListener('change', () => {
+      notifPrivacy = notifPrivacyToggle.checked;
+      localStorage.setItem('sl_notif_priv', notifPrivacy ? '1' : '0');
+    });
+  }
+
+  // Ask notification permission on 2nd+ app visit or when starting chat
+  function maybePromptNotifications() {
+    if (!notifEnabled || !('Notification' in window)) return;
+    if (Notification.permission === 'default' && !localStorage.getItem('sl_notif_prompted')) {
+      localStorage.setItem('sl_notif_prompted', '1');
+      Notification.requestPermission().catch(() => {});
+    }
+  }
+  try {
+    const visits = Number(localStorage.getItem('sl_visit_num') || '0') + 1;
+    localStorage.setItem('sl_visit_num', String(visits));
+    if (visits >= 2) {
+      document.addEventListener('click', maybePromptNotifications, { once: true });
+    }
+  } catch (_) {}
+
+  function sendAppNotification(title, body, tag = 'sl-msg') {
+    if (!notifEnabled || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const displayBody = notifPrivacy ? 'New message received' : String(body || '').slice(0, 100);
+    unreadBadgeCount++;
+    try { if (navigator.setAppBadge) navigator.setAppBadge(unreadBadgeCount); } catch (_) {}
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.ready.then((reg) => {
+        reg.showNotification(title || 'StrangerLink', {
+          body: displayBody,
+          icon: './icon.svg',
+          badge: './icon.svg',
+          tag,
+          renotify: true
+        });
+      }).catch(() => {
+        try { new Notification(title || 'StrangerLink', { body: displayBody, icon: './icon.svg', tag }); } catch (_) {}
+      });
+    } else {
+      try { new Notification(title || 'StrangerLink', { body: displayBody, icon: './icon.svg', tag }); } catch (_) {}
+    }
+  }
+
+  function clearAppUnreadBadge() {
+    unreadBadgeCount = 0;
+    try { if (navigator.clearAppBadge) navigator.clearAppBadge(); } catch (_) {}
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') clearAppUnreadBadge();
+  });
+  window.addEventListener('focus', clearAppUnreadBadge);
+
+  // Screen Wake Lock during active calls/chats
+  let wakeLockSentinel = null;
+  async function requestWakeLock() {
+    try {
+      if ('wakeLock' in navigator && !wakeLockSentinel) {
+        wakeLockSentinel = await navigator.wakeLock.request('screen');
+        wakeLockSentinel.addEventListener('release', () => { wakeLockSentinel = null; });
+      }
+    } catch (_) {}
+  }
+  if (typeof callAcceptBtn !== 'undefined' && callAcceptBtn) {
+    callAcceptBtn.addEventListener('click', requestWakeLock);
+  }
+  if (typeof toolVoiceCallBtn !== 'undefined' && toolVoiceCallBtn) {
+    toolVoiceCallBtn.addEventListener('click', requestWakeLock);
+  }
+
+  // Share Invite Link button helper for Private Rooms
+  const shareUrlParams = new URLSearchParams(window.location.search);
+  const deepRoom = (shareUrlParams.get('room') || '').replace(/\D/g, '').slice(0, 6);
+  if (deepRoom.length === 6 && roomCodeInput && joinRoomBtn) {
+    roomCodeInput.value = deepRoom;
+    try { window.history.replaceState({}, '', window.location.pathname); } catch (_) {}
+    setTimeout(() => { joinRoomBtn.click(); }, 350);
+  }
+
+  // Add Share Link action when Private Room is created
+  if (createRoomBtn) {
+    createRoomBtn.addEventListener('click', () => {
+      setTimeout(() => {
+        if (!isPrivateGroup || !privateRoomCode) return;
+        const shareUrl = `${window.location.origin}${window.location.pathname}?room=${privateRoomCode}`;
+        const card = document.createElement('div');
+        card.className = 'friend-request-card';
+        const lbl = document.createElement('span');
+        lbl.textContent = `Invite link ready for Room ${privateRoomCode}`;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-accept-sm';
+        btn.textContent = 'Share Link';
+        btn.addEventListener('click', async () => {
+          haptic(15);
+          if (navigator.share) {
+            try {
+              await navigator.share({
+                title: 'Join my StrangerLink Private Room',
+                text: `Join my private chat room on StrangerLink (Code: ${privateRoomCode})`,
+                url: shareUrl
+              });
+              return;
+            } catch (_) {}
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(shareUrl).then(() => showToast('Invite link copied!')).catch(() => {});
+          }
+        });
+        card.appendChild(lbl);
+        card.appendChild(btn);
+        chatMessages.appendChild(card);
+        scrollToBottom(true);
+      }, 650);
+    });
   }
 })();
