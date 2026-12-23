@@ -599,6 +599,10 @@
     } else if (kind === 'key') {
       // Crisp mechanical switch click
       playTone(ctx, { type: 'triangle', startFreq: 1150, endFreq: 420, startTime: now, duration: 0.018, volume: 0.032 });
+    } else if (kind === 'notif') {
+      // Premium WhatsApp/Messenger-style dual chime
+      playTone(ctx, { type: 'sine', startFreq: 880, startTime: now, duration: 0.14, volume: 0.085 });
+      playTone(ctx, { type: 'sine', startFreq: 1174.66, startTime: now + 0.09, duration: 0.22, volume: 0.075 });
     }
   }
 
@@ -710,13 +714,14 @@
       myInviteRef.remove();
       const friend = getFriendById(invite.from);
       if (!friend) return;
-      pendingDirectInvite = invite;
-      directInviteDesc.textContent = `${friend.name} wants to start a private chat with you.`;
-      directInviteModal.classList.remove('hidden');
-      playSound('match');
-      if (typeof haptic === 'function') haptic(35);
-      if (typeof sendAppNotification === 'function') {
-        sendAppNotification(friend.name, `${friend.name} wants to chat with you!`, `invite_${invite.from}`);
+      if (currentPartnerUid === friend.id && chatState === 'connected') return;
+      if (typeof showWhatsAppBanner === 'function') {
+        showWhatsAppBanner(friend, 'Started a chat with you — tap to open', invite.roomId);
+      } else {
+        pendingDirectInvite = invite;
+        directInviteDesc.textContent = `${friend.name} wants to start a private chat with you.`;
+        directInviteModal.classList.remove('hidden');
+        playSound('notif');
       }
       return;
     }
@@ -922,6 +927,21 @@
       chatBtn.textContent = online ? 'Chat' : 'Message';
       chatBtn.addEventListener('click', () => startDirectFriendChat(f, online));
 
+      const muteBtn = document.createElement('button');
+      muteBtn.type = 'button';
+      muteBtn.className = 'btn-outline-sm';
+      muteBtn.style.padding = '6px 10px';
+      const muted = typeof isFriendMuted === 'function' && isFriendMuted(f.id);
+      muteBtn.textContent = muted ? '🔕' : '🔔';
+      muteBtn.title = muted ? 'Unmute notifications' : 'Mute notifications';
+      muteBtn.addEventListener('click', () => {
+        if (typeof toggleMuteFriend === 'function') {
+          const nowMuted = toggleMuteFriend(f.id);
+          muteBtn.textContent = nowMuted ? '🔕' : '🔔';
+          showToast(nowMuted ? `${f.name} muted` : `${f.name} unmuted`);
+        }
+      });
+
       const removeBtn = document.createElement('button');
       removeBtn.type = 'button';
       removeBtn.className = 'friend-remove-btn';
@@ -930,6 +950,7 @@
       removeBtn.addEventListener('click', () => removeFriendById(f.id));
 
       actions.appendChild(chatBtn);
+      actions.appendChild(muteBtn);
       actions.appendChild(removeBtn);
 
       row.appendChild(info);
@@ -1796,6 +1817,8 @@
             }
           }).catch(() => {});
         }).catch(() => {});
+      } else if (currentRoomId.startsWith('df_')) {
+        try { roomRef.child('meta/endedBy').onDisconnect().cancel(); } catch (_) {}
       } else {
         try { roomRef.child('meta/endedBy').onDisconnect().cancel(); } catch (_) {}
         if (notifyEnd) {
@@ -2146,10 +2169,13 @@
     typingTextEl.textContent = `${partnerLabel} is typing...`;
 
     const regionLabel = region === 'BD' ? 'Only Bangladesh' : (region === 'Private' ? 'Private Room' : 'Global');
+    const friendOnline = savedPartner ? isUserOnline(partnerUid) : false;
     setStatus(
       'connected',
       savedPartner ? savedPartner.name : 'Connected with a stranger',
-      savedPartner ? 'Saved friend' : (sharedInterests.length > 0 ? `Shared: ${sharedInterests.join(', ')}` : `Region: ${regionLabel}`)
+      savedPartner
+        ? (friendOnline ? 'Online' : 'Offline • Messages delivered to inbox')
+        : (sharedInterests.length > 0 ? `Shared: ${sharedInterests.join(', ')}` : `Region: ${regionLabel}`)
     );
     if (savedPartner) {
       loadSavedHistoryIntoFeed(partnerUid);
@@ -2164,7 +2190,9 @@
     sendHeartbeat();
 
     const roomRef = db.ref(`rooms/${roomId}`);
-    roomRef.child('meta/endedBy').onDisconnect().set(myUid);
+    if (!savedPartner && !roomId.startsWith('df_')) {
+      roomRef.child('meta/endedBy').onDisconnect().set(myUid);
+    }
 
     const msgRef = roomRef.child('messages');
     const onMsg = (snap) => {
@@ -2269,6 +2297,10 @@
     const onEnded = (snap) => {
       const who = snap.val();
       if (!who || chatState !== 'connected') return;
+      if (savedPartner && who !== 'admin') {
+        setStatus('connected', savedPartner.name, 'Offline • Messages delivered to inbox');
+        return;
+      }
       if (who !== myUid) endUiAsDisconnected('stranger_left');
     };
     endedRef.on('value', onEnded);
@@ -3777,6 +3809,89 @@
     setTimeout(() => { joinRoomBtn.click(); }, 350);
   }
 
+  // Friend Mute List & WhatsApp/Messenger-style Floating Banner
+  let mutedFriends = {};
+  try { mutedFriends = JSON.parse(localStorage.getItem('sl_muted_friends') || '{}') || {}; } catch (_) {}
+  function isFriendMuted(uid) { return Boolean(uid && mutedFriends[uid]); }
+  function toggleMuteFriend(uid) {
+    if (!uid) return false;
+    if (mutedFriends[uid]) delete mutedFriends[uid];
+    else mutedFriends[uid] = true;
+    try { localStorage.setItem('sl_muted_friends', JSON.stringify(mutedFriends)); } catch (_) {}
+    return Boolean(mutedFriends[uid]);
+  }
+
+  let waBannerTimer = null;
+  function showWhatsAppBanner(friend, text, roomId) {
+    if (!friend || isFriendMuted(friend.id)) return;
+    playSound('notif');
+    haptic([18, 40, 22]);
+    if (document.visibilityState !== 'visible' && typeof sendAppNotification === 'function') {
+      sendAppNotification(friend.name, text || 'Sent you a message', `inbox_${friend.id}`);
+    }
+
+    let banner = document.getElementById('wa-msg-banner');
+    if (banner) banner.remove();
+    clearTimeout(waBannerTimer);
+
+    banner = document.createElement('div');
+    banner.id = 'wa-msg-banner';
+    banner.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:260;width:min(94vw,430px);background:#111114;color:#fff;border:1px solid #27272a;border-radius:18px;padding:12px 14px;box-shadow:0 18px 44px rgba(0,0,0,0.28);display:flex;align-items:center;gap:12px;font-family:Inter,sans-serif;';
+
+    const avatar = document.createElement('div');
+    avatar.style.cssText = 'width:38px;height:38px;border-radius:50%;background:#16a34a;color:#fff;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;flex-shrink:0;';
+    avatar.textContent = (friend.name || 'F').charAt(0).toUpperCase();
+
+    const body = document.createElement('div');
+    body.style.cssText = 'flex:1;min-width:0;cursor:pointer;';
+    const titleEl = document.createElement('div');
+    titleEl.style.cssText = 'font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+    titleEl.textContent = friend.name;
+    const msgEl = document.createElement('div');
+    msgEl.style.cssText = 'font-size:12px;color:#a1a1aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;';
+    msgEl.textContent = notifPrivacy ? 'New message' : (text || 'New message');
+    body.appendChild(titleEl);
+    body.appendChild(msgEl);
+    body.addEventListener('click', () => {
+      banner.remove();
+      startDirectFriendChat(friend, isUserOnline(friend.id));
+    });
+
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.style.cssText = 'background:#16a34a;color:#fff;border:none;border-radius:999px;padding:6px 11px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;';
+    openBtn.textContent = 'Open';
+    openBtn.addEventListener('click', () => {
+      banner.remove();
+      startDirectFriendChat(friend, isUserOnline(friend.id));
+    });
+
+    const muteBtn = document.createElement('button');
+    muteBtn.type = 'button';
+    muteBtn.style.cssText = 'background:#27272a;color:#e4e4e7;border:none;border-radius:999px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;';
+    muteBtn.textContent = 'Mute';
+    muteBtn.addEventListener('click', () => {
+      toggleMuteFriend(friend.id);
+      banner.remove();
+      showToast(`${friend.name} muted`);
+    });
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.style.cssText = 'background:none;border:none;color:#71717a;font-size:17px;cursor:pointer;line-height:1;padding:0 2px;flex-shrink:0;';
+    closeBtn.innerHTML = '&times;';
+    closeBtn.addEventListener('click', () => banner.remove());
+
+    banner.appendChild(avatar);
+    banner.appendChild(body);
+    banner.appendChild(openBtn);
+    banner.appendChild(muteBtn);
+    banner.appendChild(closeBtn);
+    document.body.appendChild(banner);
+
+    waBannerTimer = setTimeout(() => { if (banner && banner.parentNode) banner.remove(); }, 7000);
+  }
+
   // Persistent Offline Friend Inbox listener
   db.ref(`rooms/__inbox__/${myUid}`).on('child_added', (snap) => {
     const item = snap.val();
@@ -3790,10 +3905,7 @@
       snap.ref.remove().catch(() => {});
       return;
     }
-    showToast(`New message from ${friend.name}: ${item.text || ''}`);
-    if (typeof sendAppNotification === 'function') {
-      sendAppNotification(friend.name, item.text || 'Sent you a message', `inbox_${item.from}`);
-    }
+    showWhatsAppBanner(friend, item.text || 'Sent you a message', item.roomId);
     snap.ref.remove().catch(() => {});
   });
 
