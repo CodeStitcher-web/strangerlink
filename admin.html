@@ -58,7 +58,7 @@
       align-items: center;
       justify-content: center;
       padding: 20px;
-      background: radial-gradient(circle at 50% 0%, #f4f4f5 0%, #fafafa 65%);
+      background: var(--bg);
     }
     .lock-card {
       width: 100%;
@@ -89,6 +89,8 @@
       padding: 13px 16px;
       border-radius: 14px;
       border: 1px solid var(--border);
+      background: var(--soft);
+      color: var(--ink);
       font-size: 18px;
       letter-spacing: 5px;
       text-align: center;
@@ -100,7 +102,7 @@
     .pin-input:focus { border-color: var(--ink); box-shadow: 0 0 0 4px rgba(9,9,11,0.06); }
     .btn-black {
       background: var(--ink);
-      color: #fff;
+      color: var(--bg);
       border: none;
       border-radius: 999px;
       padding: 11px 18px;
