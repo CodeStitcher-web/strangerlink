@@ -354,7 +354,7 @@
           <div class="stat-val" id="stat-searching" style="color:var(--amber)">0</div>
         </div>
         <div class="stat-card" style="animation-delay:0.14s">
-          <div class="stat-lbl">With CS AI</div>
+          <div class="stat-lbl">With Stranger AI</div>
           <div class="stat-val" id="stat-ai" style="color:var(--blue)">0</div>
         </div>
         <div class="stat-card" style="animation-delay:0.18s">
@@ -680,7 +680,7 @@
         stateChart = new Chart(stCtx, {
           type: 'doughnut',
           data: {
-            labels: ['Chatting', 'Searching', 'CS AI', 'Lobby'],
+            labels: ['Chatting', 'Searching', 'Stranger AI', 'Lobby'],
             datasets: [{
               data: [0, 0, 0, 1],
               backgroundColor: ['#16a34a', '#d97706', '#2563eb', '#e4e4e7'],
@@ -756,7 +756,7 @@
           if (state === 'chatting') return { cls: 'b-chatting', label: 'Chatting 1-on-1' };
           if (state === 'searching') return { cls: 'b-searching', label: 'Searching' };
           if (state === 'private-wait') return { cls: 'b-private', label: 'Private Wait' };
-          if (state === 'cs-ai') return { cls: 'b-ai', label: 'With CS AI' };
+          if (state === 'cs-ai') return { cls: 'b-ai', label: 'With Stranger AI' };
           return { cls: 'b-lobby', label: 'In Lobby' };
         }
 

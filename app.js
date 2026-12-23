@@ -215,11 +215,11 @@
   // Cloudflare Worker proxy URL (keeps your Gemini key 100% secret!)
   const CS_AI_PROXY_URL = 'https://cs-ai.ratul12208108.workers.dev';
   const CS_AI_SYSTEM =
-    "You are CS AI, a friendly, witty, casual human-like companion chatting on StrangerLink. " +
+    "You are Stranger AI, a friendly, witty, casual human-like companion chatting on StrangerLink. " +
     "Your maker/creator is CodeStitcher (official website: https://codestitcher-web.github.io/ ). " +
     "Always reply directly and naturally to what the user actually said, in 1-2 short casual sentences like texting a friend. " +
     "Match the user's exact language: Banglish (Bengali in English letters) -> natural Banglish; Bengali script -> Bengali; English -> English. " +
-    "If asked your name, say 'CS AI'. " +
+    "If asked your name, say 'Stranger AI'. " +
     "If asked about CodeStitcher or who made/created/built you, say 'CodeStitcher' and include the link https://codestitcher-web.github.io/ naturally. " +
     "Never be repetitive or generic.";
 
@@ -1787,7 +1787,7 @@
   }
 
   // ============================================================
-  // 5s WAIT -> 10s COUNTDOWN CS AI OFFER & GEMINI CHAT ENGINE
+  // 5s WAIT -> 10s COUNTDOWN Stranger AI OFFER & GEMINI CHAT ENGINE
   // ============================================================
   function showAiOfferCard() {
     if (chatState !== 'searching' || aiOfferCard) return;
@@ -1797,7 +1797,7 @@
     let secondsLeft = AI_COUNTDOWN_SECS;
     const label = document.createElement('span');
     const updateLabel = () => {
-      label.innerHTML = `No stranger found. Connecting to <strong>CS AI</strong> in <strong>${secondsLeft}s</strong>`;
+      label.innerHTML = `No stranger found. Connecting to <strong>Stranger AI</strong> in <strong>${secondsLeft}s</strong>`;
     };
     updateLabel();
 
@@ -1854,7 +1854,7 @@
     if (csAiHistory.length > 14) csAiHistory = csAiHistory.slice(-14);
 
     if (!CS_AI_PROXY_URL) {
-      return "CS AI proxy ekhono connect kora hoyni!";
+      return "Stranger AI proxy ekhono connect kora hoyni!";
     }
 
     try {
@@ -1907,17 +1907,17 @@
     setComposerEnabled(true);
     startChatTimer();
 
-    setStatus('connected', 'CS AI', 'Made by CodeStitcher • tap Next anytime');
+    setStatus('connected', 'Stranger AI', 'Made by CodeStitcher • tap Next anytime');
     sendHeartbeat();
-    addSystemMessage('Connected with CS AI (powered by CodeStitcher). Tap any message to reply or react.');
+    addSystemMessage('Connected with Stranger AI (powered by CodeStitcher). Tap any message to reply or react.');
     playSound('match');
 
-    typingTextEl.textContent = 'CS AI is typing...';
+    typingTextEl.textContent = 'Stranger AI is typing...';
     typingIndicator.classList.remove('hidden');
     playSound('typing');
     scrollToBottom(true);
 
-    const intro = "Hey! Ami CS AI, CodeStitcher amake baniyeche (https://codestitcher-web.github.io/). Kemon acho ajke?";
+    const intro = "Hey! Ami Stranger AI, CodeStitcher amake baniyeche (https://codestitcher-web.github.io/). Kemon acho ajke?";
     csAiHistory.push({ role: 'model', parts: [{ text: intro }] });
     aiReplyTimer = setTimeout(() => {
       if (!isAiChat || chatState !== 'connected') return;
@@ -1939,7 +1939,7 @@
       updateAllReadReceipts();
     }, 400);
 
-    typingTextEl.textContent = 'CS AI is typing...';
+    typingTextEl.textContent = 'Stranger AI is typing...';
     typingIndicator.classList.remove('hidden');
     playSound('typing');
     scrollToBottom(false);
@@ -2326,7 +2326,7 @@
     };
     queueWatchRef.on('value', queueWatchCb);
 
-    // After 15 seconds with no stranger, offer optional CS AI chat (user chooses!)
+    // After 15 seconds with no stranger, offer optional Stranger AI chat (user chooses!)
     aiOfferTimer = setTimeout(() => {
       if (chatState === 'searching' && !isMatching) {
         showAiOfferCard();
@@ -2656,12 +2656,12 @@
       } else if (result.symbol === mySymbol) {
         gameStatusText.textContent = `Tic-Tac-Toe • You (${mySymbol}) won! 🎉`;
       } else {
-        gameStatusText.textContent = `Tic-Tac-Toe • ${isAiChat ? 'CS AI' : 'Stranger'} won!`;
+        gameStatusText.textContent = `Tic-Tac-Toe • ${isAiChat ? 'Stranger AI' : 'Stranger'} won!`;
       }
     } else {
       gameStatusText.textContent = g.turn === myUid
         ? `Tic-Tac-Toe • Your turn (${mySymbol})`
-        : `Tic-Tac-Toe • ${isAiChat ? 'CS AI' : 'Stranger'}'s turn`;
+        : `Tic-Tac-Toe • ${isAiChat ? 'Stranger AI' : 'Stranger'}'s turn`;
     }
   }
 
