@@ -1,9 +1,9 @@
-const CACHE_NAME = 'strangerlink-v14';
+const CACHE_NAME = 'strangerlink-v15';
 const ASSETS = [
   './',
   './index.html',
   './styles.css?v=14',
-  './app.js?v=31',
+  './app.js?v=32',
   './icon.svg',
   './manifest.json'
 ];

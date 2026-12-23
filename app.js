@@ -919,7 +919,7 @@
       const chatBtn = document.createElement('button');
       chatBtn.type = 'button';
       chatBtn.className = online ? 'btn-accept-sm' : 'btn-outline-sm';
-      chatBtn.textContent = online ? 'Chat' : 'History';
+      chatBtn.textContent = online ? 'Chat' : 'Message';
       chatBtn.addEventListener('click', () => startDirectFriendChat(f, online));
 
       const removeBtn = document.createElement('button');
@@ -957,37 +957,21 @@
     clearMessages();
     showChatView();
 
-    if (!isOnline) {
-      chatState = 'ended';
-      currentPartnerUid = friend.id;
-      reportBtn.classList.add('hidden');
-      setComposerEnabled(false);
-      setStatus('ended', friend.name, 'Offline • Saved conversation');
-      loadSavedHistoryIntoFeed(friend.id);
-      if ((friendChats[friend.id] || []).length === 0) {
-        addSystemMessage(`${friend.name} is offline right now. No saved messages yet.`);
-      }
-      return;
+    const pair = [myUid, friend.id].sort();
+    const roomId = `df_${pair[0]}_${pair[1]}`;
+    if (isOnline) {
+      db.ref(`invites/${friend.id}`).set({
+        type: 'friend_chat',
+        roomId,
+        from: myUid,
+        region: selectedRegion,
+        ts: firebase.database.ServerValue.TIMESTAMP
+      }).catch(() => {});
     }
-
-    const roomId = 'fr_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
-    const roomRef = db.ref(`rooms/${roomId}`);
-    await roomRef.child('meta').set({
-      createdAt: firebase.database.ServerValue.TIMESTAMP,
-      region: selectedRegion,
-      sharedInterests: [],
-      endedBy: null
-    });
-    await db.ref(`invites/${friend.id}`).set({
-      type: 'friend_chat',
-      roomId,
-      from: myUid,
-      region: selectedRegion,
-      ts: firebase.database.ServerValue.TIMESTAMP
-    });
-
-    joinRoom(roomId, friend.id, selectedRegion, []);
-    addSystemMessage(`Invite sent to ${friend.name}.`);
+    joinRoom(roomId, friend.id, 'Friend', []);
+    if (!isOnline) {
+      addSystemMessage(`${friend.name} is currently offline — your messages will wait in their inbox.`);
+    }
   }
 
   friendsBtn.addEventListener('click', () => {
@@ -2545,6 +2529,14 @@
     }
 
     db.ref(`rooms/${currentRoomId}/messages`).push(payload);
+    if (currentPartnerUid && getFriendById(currentPartnerUid) && !isUserOnline(currentPartnerUid)) {
+      db.ref(`rooms/__inbox__/${currentPartnerUid}/${myUid}`).set({
+        from: myUid,
+        roomId: currentRoomId,
+        text: check.text.slice(0, 120),
+        ts: firebase.database.ServerValue.TIMESTAMP
+      }).catch(() => {});
+    }
     playSound('send');
 
     messageInput.value = '';
@@ -3721,6 +3713,26 @@
     try { window.history.replaceState({}, '', window.location.pathname); } catch (_) {}
     setTimeout(() => { joinRoomBtn.click(); }, 350);
   }
+
+  // Persistent Offline Friend Inbox listener
+  db.ref(`rooms/__inbox__/${myUid}`).on('child_added', (snap) => {
+    const item = snap.val();
+    if (!item || !item.from) return;
+    const friend = getFriendById(item.from);
+    if (!friend) {
+      snap.ref.remove().catch(() => {});
+      return;
+    }
+    if (currentRoomId === item.roomId && chatState === 'connected') {
+      snap.ref.remove().catch(() => {});
+      return;
+    }
+    showToast(`New message from ${friend.name}: ${item.text || ''}`);
+    if (typeof sendAppNotification === 'function') {
+      sendAppNotification(friend.name, item.text || 'Sent you a message', `inbox_${item.from}`);
+    }
+    snap.ref.remove().catch(() => {});
+  });
 
   // Add Share Link action when Private Room is created
   if (createRoomBtn) {
