@@ -11,17 +11,26 @@
   firebase.initializeApp(firebaseConfig);
   const db = firebase.database();
 
-  // Persistent anonymous ID so saved friends can see your online status & message you
+  // Persistent anonymous ID (localStorage + 10-year cookie) so backend & friends always recognize you
   let myUid = '';
-  try {
-    myUid = localStorage.getItem('sl_my_id') || '';
+  (function initPersistentUid() {
+    try {
+      myUid = localStorage.getItem('sl_my_id') || '';
+    } catch (_) {}
+    if (!myUid) {
+      try {
+        const m = document.cookie.match(/(?:^|;\s*)sl_my_id=([^;]+)/);
+        if (m && m[1]) myUid = decodeURIComponent(m[1]);
+      } catch (_) {}
+    }
     if (!myUid) {
       myUid = 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-      localStorage.setItem('sl_my_id', myUid);
     }
-  } catch (_) {
-    myUid = 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-  }
+    try { localStorage.setItem('sl_my_id', myUid); } catch (_) {}
+    try {
+      document.cookie = `sl_my_id=${encodeURIComponent(myUid)}; path=/; max-age=315360000; SameSite=Lax`;
+    } catch (_) {}
+  })();
 
   // Global Admin Block enforcement
   let isSiteBlocked = false;
@@ -578,7 +587,7 @@
   const safetyClose = document.getElementById('safety-close');
 
   // ============================================================
-  // THEME (SESSION-ONLY LIGHT / AMOLED DARK)
+  // THEME (PERSISTENT LIGHT / AMOLED DARK)
   // ============================================================
   function applyTheme(theme) {
     const isDark = theme === 'dark';
@@ -587,13 +596,35 @@
     themeIconSun.classList.toggle('hidden', !isDark);
     themeToggleBtn.title = isDark ? 'Light Mode' : 'Dark Mode';
     if (metaThemeColor) metaThemeColor.setAttribute('content', isDark ? '#000000' : '#FFFFFF');
+    try { localStorage.setItem('sl_theme', isDark ? 'dark' : 'light'); } catch (_) {}
   }
 
-  applyTheme('light');
+  let initialTheme = 'light';
+  try { initialTheme = localStorage.getItem('sl_theme') || 'light'; } catch (_) {}
+  applyTheme(initialTheme);
   themeToggleBtn.addEventListener('click', () => {
     const cur = document.documentElement.getAttribute('data-theme');
     applyTheme(cur === 'dark' ? 'light' : 'dark');
   });
+
+  // Persist 18+ confirmation & sound preference across restarts
+  try {
+    if (localStorage.getItem('sl_age_ok') === '1' && ageConfirm) {
+      ageConfirm.checked = true;
+    }
+    if (ageConfirm) {
+      ageConfirm.addEventListener('change', () => {
+        try { localStorage.setItem('sl_age_ok', ageConfirm.checked ? '1' : '0'); } catch (_) {}
+      });
+    }
+    const savedSound = localStorage.getItem('sl_sound');
+    if (savedSound === '0') {
+      soundEnabled = false;
+      soundIconOn.classList.add('hidden');
+      soundIconOff.classList.remove('hidden');
+      soundToggleBtn.title = 'Sound Off';
+    }
+  } catch (_) {}
 
   function showToast(text) {
     toastEl.textContent = text;
@@ -671,6 +702,7 @@
 
   soundToggleBtn.addEventListener('click', () => {
     soundEnabled = !soundEnabled;
+    try { localStorage.setItem('sl_sound', soundEnabled ? '1' : '0'); } catch (_) {}
     soundIconOn.classList.toggle('hidden', !soundEnabled);
     soundIconOff.classList.toggle('hidden', soundEnabled);
     soundToggleBtn.title = soundEnabled ? 'Sound On' : 'Sound Off';
