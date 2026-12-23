@@ -268,6 +268,10 @@
   let chatState = 'lobby'; // 'lobby' | 'searching' | 'connected' | 'ended'
   let isAiChat = false;
   let pendingPrivateRef = null;
+  let isPrivateGroup = false;
+  let privateRoomCode = '';
+  let myPrivateNum = 0;
+  let privateMembersMap = {};
   let aiOfferTimer = null;
   let aiCountdownInterval = null;
   let aiOfferCard = null;
@@ -1397,7 +1401,9 @@
       quote.className = 'reply-quote';
       const qSender = document.createElement('span');
       qSender.className = 'reply-quote-sender';
-      qSender.textContent = msgData.replyTo.from === myUid ? 'You' : 'Stranger';
+      qSender.textContent = msgData.replyTo.from === myUid
+        ? (isPrivateGroup && myPrivateNum ? `You (Stranger ${myPrivateNum})` : 'You')
+        : (isPrivateGroup && msgData.replyTo.senderNum ? `Stranger ${msgData.replyTo.senderNum}` : 'Stranger');
       const qText = document.createElement('span');
       qText.className = 'reply-quote-text';
       qText.textContent = msgData.replyTo.text;
@@ -1541,7 +1547,15 @@
     const meta = document.createElement('div');
     meta.className = 'msg-meta';
     const timeSpan = document.createElement('span');
-    timeSpan.textContent = `${isMe ? 'You' : 'Stranger'} • ${formatTime(msgData.ts)}`;
+    let senderLabel = isMe ? (isPrivateGroup && myPrivateNum ? `You (Stranger ${myPrivateNum})` : 'You') : 'Stranger';
+    if (!isMe && isPrivateGroup) {
+      const sNum = msgData.senderNum || (privateMembersMap[msgData.from] && privateMembersMap[msgData.from].num);
+      if (sNum) senderLabel = `Stranger ${sNum}`;
+    } else if (!isMe && !isPrivateGroup) {
+      const savedP = getFriendById(msgData.from);
+      if (savedP) senderLabel = savedP.name;
+    }
+    timeSpan.textContent = `${senderLabel} • ${formatTime(msgData.ts)}`;
     meta.appendChild(timeSpan);
 
     const editedEl = document.createElement('span');
@@ -1672,16 +1686,35 @@
 
     if (currentRoomId) {
       const roomRef = db.ref(`rooms/${currentRoomId}`);
-      try { roomRef.child('meta/endedBy').onDisconnect().cancel(); } catch (_) {}
-      if (notifyEnd) {
-        roomRef.child('meta/endedBy').set(myUid).catch(() => {});
-        setTimeout(() => {
-          roomRef.remove().catch(() => {});
-        }, 1200);
+      if (isPrivateGroup && privateRoomCode) {
+        const memRef = db.ref(`rooms/__privateRooms__/${privateRoomCode}/members/${myUid}`);
+        try { memRef.onDisconnect().cancel(); } catch (_) {}
+        const codeCopy = privateRoomCode;
+        const roomCopy = currentRoomId;
+        memRef.remove().then(() => {
+          db.ref(`rooms/__privateRooms__/${codeCopy}/members`).once('value').then((s) => {
+            if (!s.exists()) {
+              db.ref(`rooms/__privateRooms__/${codeCopy}`).remove().catch(() => {});
+              db.ref(`rooms/${roomCopy}`).remove().catch(() => {});
+            }
+          }).catch(() => {});
+        }).catch(() => {});
+      } else {
+        try { roomRef.child('meta/endedBy').onDisconnect().cancel(); } catch (_) {}
+        if (notifyEnd) {
+          roomRef.child('meta/endedBy').set(myUid).catch(() => {});
+          setTimeout(() => {
+            roomRef.remove().catch(() => {});
+          }, 1200);
+        }
       }
       currentRoomId = null;
       currentPartnerUid = null;
     }
+    isPrivateGroup = false;
+    privateRoomCode = '';
+    myPrivateNum = 0;
+    privateMembersMap = {};
     isAiChat = false;
     partnerLastReadAt = 0;
   }
@@ -2316,11 +2349,15 @@
       vanish: vanishMode,
       ts: firebase.database.ServerValue.TIMESTAMP
     };
+    if (isPrivateGroup && myPrivateNum) {
+      payload.senderNum = myPrivateNum;
+    }
 
     if (replyingTo) {
       payload.replyTo = {
         id: replyingTo.id,
         from: replyingTo.from,
+        senderNum: replyingTo.senderNum || null,
         text: replyingTo.text.slice(0, 140)
       };
       cancelComposerMode();
@@ -2986,13 +3023,146 @@
     });
   }
 
-  // 3. Private 6-Digit Room Code
+  // 3. Private 6-Digit Group Room Code (2+ people with Stranger 1, Stranger 2, 3...)
   function cancelPendingPrivateRoom() {
     if (pendingPrivateRef) {
       pendingPrivateRef.off();
-      pendingPrivateRef.remove().catch(() => {});
       pendingPrivateRef = null;
     }
+  }
+
+  function joinPrivateGroupRoom(roomId, code, myNum) {
+    cleanupRoom(false);
+    showChatView();
+    currentRoomId = roomId;
+    currentPartnerUid = null;
+    isPrivateGroup = true;
+    privateRoomCode = code;
+    myPrivateNum = myNum;
+    privateMembersMap = { [myUid]: { num: myNum } };
+    chatState = 'connected';
+    isTypingSent = false;
+
+    resetSkipConfirm();
+    clearMessages();
+    reportBtn.classList.add('hidden');
+    toolVoiceCallBtn.classList.add('hidden');
+    toolBoardBtn.classList.remove('hidden');
+    setComposerEnabled(true);
+    startChatTimer();
+
+    setStatus('connected', `Private Room: ${code}`, `You are Stranger ${myNum} • 1 online`);
+    addSystemMessage(`Joined Private Room ${code} as Stranger ${myNum}. Anyone with code ${code} can join!`);
+    playSound('match');
+    sendHeartbeat();
+
+    const roomRef = db.ref(`rooms/${roomId}`);
+    const membersRef = db.ref(`rooms/__privateRooms__/${code}/members`);
+
+    // Track group members joining/leaving
+    let initialMembersLoaded = false;
+    const onMembers = (snap) => {
+      const nextMap = snap.val() || {};
+      if (initialMembersLoaded) {
+        Object.keys(nextMap).forEach((uid) => {
+          if (uid !== myUid && !privateMembersMap[uid]) {
+            const n = nextMap[uid] && nextMap[uid].num ? nextMap[uid].num : '?';
+            addSystemMessage(`Stranger ${n} joined the room.`);
+            playSound('match');
+          }
+        });
+        Object.keys(privateMembersMap).forEach((uid) => {
+          if (uid !== myUid && !nextMap[uid]) {
+            const n = privateMembersMap[uid] && privateMembersMap[uid].num ? privateMembersMap[uid].num : '?';
+            addSystemMessage(`Stranger ${n} left the room.`);
+          }
+        });
+      }
+      initialMembersLoaded = true;
+      privateMembersMap = nextMap;
+      const count = Math.max(1, Object.keys(nextMap).length);
+      setStatus('connected', `Private Room: ${code}`, `You are Stranger ${myNum} • ${count} online`);
+    };
+    membersRef.on('value', onMembers);
+    roomListeners.push({ ref: membersRef, event: 'value', cb: onMembers });
+
+    // Messages
+    const msgRef = roomRef.child('messages');
+    const onMsg = (snap) => {
+      const m = snap.val();
+      const id = snap.key;
+      if (!m || (!m.text && !m.deleted)) return;
+      addChatBubble(id, { id, ...m });
+      if (m.from !== myUid && !m.deleted) {
+        typingIndicator.classList.add('hidden');
+        playSound('receive');
+      }
+    };
+    msgRef.on('child_added', onMsg);
+    roomListeners.push({ ref: msgRef, event: 'child_added', cb: onMsg });
+
+    const onMsgChanged = (snap) => {
+      const m = snap.val();
+      const id = snap.key;
+      const entry = msgElements.get(id);
+      if (!entry || !m) return;
+      const prevCount = entry.data.reactions ? Object.keys(entry.data.reactions).length : 0;
+      const newCount = m.reactions ? Object.keys(m.reactions).length : 0;
+      const prevText = entry.data.text;
+      entry.data = { id, ...m };
+      if (m.deleted) {
+        applyUnsentToUi(id, m.from === myUid, Boolean(m.vanished));
+        return;
+      }
+      if (m.text !== prevText || m.type === 'wyr') {
+        renderBubbleContent(entry.bubble, entry.data);
+      }
+      if (m.editedAt && entry.editedEl) entry.editedEl.textContent = '• Edited';
+      renderReactions(entry.reactionsEl, m.reactions, id);
+      if (newCount > prevCount) playSound('react');
+    };
+    msgRef.on('child_changed', onMsgChanged);
+    roomListeners.push({ ref: msgRef, event: 'child_changed', cb: onMsgChanged });
+
+    // Group typing indicator
+    const typingRef = roomRef.child('typing');
+    const onTyping = (snap) => {
+      if (chatState !== 'connected') return;
+      const tMap = snap.val() || {};
+      const typingNums = Object.keys(tMap)
+        .filter((uid) => uid !== myUid && tMap[uid] === true)
+        .map((uid) => (privateMembersMap[uid] && privateMembersMap[uid].num) ? `Stranger ${privateMembersMap[uid].num}` : 'Stranger');
+      const isNowTyping = typingNums.length > 0;
+      if (isNowTyping) {
+        typingTextEl.textContent = `${typingNums.join(', ')} ${typingNums.length > 1 ? 'are' : 'is'} typing...`;
+        playSound('typing');
+        scrollToBottom(false);
+      }
+      typingIndicator.classList.toggle('hidden', !isNowTyping);
+    };
+    typingRef.on('value', onTyping);
+    roomListeners.push({ ref: typingRef, event: 'value', cb: onTyping });
+
+    // Admin force-end only
+    const endedRef = roomRef.child('meta/endedBy');
+    const onEnded = (snap) => {
+      if (snap.val() === 'admin' && chatState === 'connected') {
+        endUiAsDisconnected('stranger_left');
+      }
+    };
+    endedRef.on('value', onEnded);
+    roomListeners.push({ ref: endedRef, event: 'value', cb: onEnded });
+
+    // Tic-Tac-Toe & Live Whiteboard
+    const gameRef = roomRef.child('game');
+    const onGame = (snap) => {
+      const g = snap.val();
+      if (g) renderGameState(g);
+      else closeGameDock();
+    };
+    gameRef.on('value', onGame);
+    roomListeners.push({ ref: gameRef, event: 'value', cb: onGame });
+    wireBoardListeners(roomRef);
   }
 
   if (createRoomBtn) {
@@ -3007,42 +3177,25 @@
       if (roomCodeInput) roomCodeInput.value = code;
       const roomId = `pr_${code}_${Date.now().toString(36)}`;
       const pRef = db.ref(`rooms/__privateRooms__/${code}`);
-      pendingPrivateRef = pRef;
 
       try {
-        pRef.onDisconnect().remove();
         await pRef.set({
           host: myUid,
           roomId,
-          createdAt: firebase.database.ServerValue.TIMESTAMP
+          nextNum: 1,
+          createdAt: firebase.database.ServerValue.TIMESTAMP,
+          members: {
+            [myUid]: { num: 1, joinedAt: firebase.database.ServerValue.TIMESTAMP }
+          }
         });
-
-        cleanupRoom(false);
-        chatState = 'searching';
-        resetSkipConfirm();
-        clearMessages();
-        showChatView();
-        reportBtn.classList.add('hidden');
-        typingIndicator.classList.add('hidden');
-        setComposerEnabled(false);
-        setStatus('searching', `Private Room: ${code}`, 'Share this 6-digit code with a friend');
-        addSystemMessage(`Private Room created! Share code ${code} with your friend to connect.`);
+        pRef.child(`members/${myUid}`).onDisconnect().remove();
 
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(code).then(() => {
             showToast(`Room code ${code} copied!`);
           }).catch(() => {});
         }
-
-        pRef.child('guest').on('value', (snap) => {
-          const guestUid = snap.val();
-          if (guestUid && guestUid !== myUid) {
-            pRef.child('guest').off();
-            pendingPrivateRef = null;
-            pRef.remove().catch(() => {});
-            joinRoom(roomId, guestUid, 'Private', []);
-          }
-        });
+        joinPrivateGroupRoom(roomId, code, 1);
       } catch (err) {
         console.error('Create private room error:', err);
         if (lobbyError) {
@@ -3074,16 +3227,22 @@
       try {
         const snap = await pRef.once('value');
         const data = snap.val();
-        if (!data || !data.host || data.host === myUid) {
+        if (!data || !data.roomId) {
           if (lobbyError) {
             lobbyError.textContent = 'Private room not found or expired.';
             lobbyError.classList.remove('hidden');
           }
           return;
         }
-        const roomId = data.roomId || `pr_${code}`;
-        await pRef.update({ guest: myUid });
-        joinRoom(roomId, data.host, 'Private', []);
+        let myNum = data.members && data.members[myUid] && data.members[myUid].num;
+        if (!myNum) {
+          const tx = await pRef.child('nextNum').transaction((cur) => (cur || 1) + 1);
+          myNum = tx.snapshot.val() || 2;
+        }
+        const memRef = pRef.child(`members/${myUid}`);
+        memRef.onDisconnect().remove();
+        await memRef.set({ num: myNum, joinedAt: firebase.database.ServerValue.TIMESTAMP });
+        joinPrivateGroupRoom(data.roomId, code, myNum);
       } catch (err) {
         console.error('Join private room error:', err);
         if (lobbyError) {
@@ -3143,10 +3302,12 @@
       return;
     }
     if (!currentRoomId || !myUid) return;
-    db.ref(`rooms/${currentRoomId}/messages`).push(Object.assign({
+    const cardPayload = Object.assign({
       from: myUid,
       ts: firebase.database.ServerValue.TIMESTAMP
-    }, payload)).catch(() => {});
+    }, payload);
+    if (isPrivateGroup && myPrivateNum) cardPayload.senderNum = myPrivateNum;
+    db.ref(`rooms/${currentRoomId}/messages`).push(cardPayload).catch(() => {});
     playSound('send');
   }
 

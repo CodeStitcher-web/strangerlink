@@ -904,12 +904,13 @@
           if (privateSnap) {
             privateSnap.forEach((c) => {
               const p = c.val() || {};
-              if (p.host && !p.guest) {
+              const mCount = p.members ? Object.keys(p.members).length : (p.host && !p.guest ? 1 : 0);
+              if (mCount > 0) {
                 items.push({
                   id: `Code #${c.key}`,
-                  meta: `Host: ${p.host}`,
-                  badge: 'Waiting Friend',
-                  cls: 'b-searching',
+                  meta: `${mCount} member${mCount === 1 ? '' : 's'} online`,
+                  badge: mCount > 1 ? `Group (${mCount})` : 'Waiting Friend',
+                  cls: mCount > 1 ? 'b-private' : 'b-searching',
                   isRoom: false
                 });
               }
