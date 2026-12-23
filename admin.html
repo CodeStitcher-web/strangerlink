@@ -868,6 +868,7 @@
         function openRoomInspector(roomId, roomData) {
           inspectingRoomId = roomId;
           inspectTitle.textContent = `Room: ${roomId}`;
+          if (inspectEndBtn) inspectEndBtn.classList.remove('hidden');
           inspectMsgs.innerHTML = '';
           const msgs = roomData && roomData.messages ? Object.values(roomData.messages) : [];
           msgs.sort((a, b) => (a.ts || 0) - (b.ts || 0));
@@ -882,6 +883,33 @@
               snd.textContent = `${m.from || 'user'} • ${m.ts ? new Date(m.ts).toLocaleTimeString() : ''}`;
               const txt = document.createElement('div');
               txt.textContent = m.deleted ? (m.vanished ? '[Message vanished]' : '[Message unsent]') : (m.text || `[${m.type || 'media'}]`);
+              row.appendChild(snd);
+              row.appendChild(txt);
+              inspectMsgs.appendChild(row);
+            });
+          }
+          inspectModal.classList.remove('hidden');
+        }
+
+        function openReportChatModal(r) {
+          inspectingRoomId = null;
+          inspectTitle.textContent = `Reported Chat (${r.reason || 'Report'})`;
+          if (inspectEndBtn) inspectEndBtn.classList.add('hidden');
+          inspectMsgs.innerHTML = '';
+          const logs = Array.isArray(r.chatLog) ? r.chatLog : (r.chatLog ? Object.values(r.chatLog) : []);
+          if (logs.length === 0) {
+            inspectMsgs.innerHTML = '<div class="empty">No chat transcript saved with this report.</div>';
+          } else {
+            logs.forEach((m) => {
+              const row = document.createElement('div');
+              row.className = 'inspect-msg';
+              const snd = document.createElement('div');
+              snd.className = 'inspect-sender';
+              const role = m.from === r.reported ? '🚩 Reported' : (m.from === r.reporter ? 'Reporter' : (m.from || 'user'));
+              snd.textContent = `${role} (${m.from || '?'}) • ${m.ts ? new Date(m.ts).toLocaleTimeString() : ''}`;
+              if (m.from === r.reported) snd.style.color = '#dc2626';
+              const txt = document.createElement('div');
+              txt.textContent = m.text || '[Media]';
               row.appendChild(snd);
               row.appendChild(txt);
               inspectMsgs.appendChild(row);
@@ -1012,6 +1040,14 @@
 
             const right = document.createElement('div');
             right.className = 'item-actions';
+
+            const viewBtn = document.createElement('button');
+            viewBtn.type = 'button';
+            viewBtn.className = 'btn-xs';
+            viewBtn.textContent = 'View Chat';
+            viewBtn.addEventListener('click', () => openReportChatModal(r));
+            right.appendChild(viewBtn);
+
             const isBlk = Boolean(r.reported && blockedMap[r.reported]);
             const blkBtn = document.createElement('button');
             blkBtn.type = 'button';

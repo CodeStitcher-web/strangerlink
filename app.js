@@ -2037,6 +2037,15 @@
     }
   }
 
+  function getReportChatSnapshot() {
+    if (typeof transcript === 'undefined' || !Array.isArray(transcript)) return [];
+    return transcript.slice(-30).map((m) => ({
+      from: m.from || 'user',
+      text: m.deleted ? (m.vanished ? '[Message vanished]' : '[Message unsent]') : (m.text || '[Media]'),
+      ts: m.ts || 0
+    }));
+  }
+
   function renderFlagReportPrompt(senderUid, senderNum, flagReason) {
     if (!senderUid || senderUid === myUid) return;
     const card = document.createElement('div');
@@ -2065,6 +2074,7 @@
         reported: senderUid,
         reason: `Auto-flagged: ${flagReason || 'Abuse / Link / Number'}`,
         roomId: currentRoomId || '',
+        chatLog: getReportChatSnapshot(),
         ts: firebase.database.ServerValue.TIMESTAMP
       }).catch(() => {});
       card.remove();
@@ -2523,6 +2533,7 @@
         reported: currentPartnerUid,
         reason,
         roomId: currentRoomId || '',
+        chatLog: getReportChatSnapshot(),
         ts: firebase.database.ServerValue.TIMESTAMP
       }).catch(() => {});
     }
