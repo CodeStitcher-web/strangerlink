@@ -1,9 +1,10 @@
-const CACHE_NAME = 'strangerlink-v15';
+const CACHE_NAME = 'strangerlink-v16';
+const DB_URL = 'https://codestitcher-strangers-default-rtdb.asia-southeast1.firebasedatabase.app';
 const ASSETS = [
   './',
   './index.html',
   './styles.css?v=14',
-  './app.js?v=32',
+  './app.js?v=33',
   './icon.svg',
   './manifest.json'
 ];
@@ -18,7 +19,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== 'sl-meta').map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
@@ -35,19 +36,33 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  let data = { title: 'StrangerLink', body: 'New message waiting for you!' };
-  try {
-    if (event.data) data = Object.assign(data, event.data.json());
-  } catch (_) {}
-  event.waitUntil(
-    self.registration.showNotification(data.title || 'StrangerLink', {
-      body: data.body || 'New message received',
+  const show = async () => {
+    let title = 'StrangerLink';
+    let body = 'You have a new message waiting!';
+    try {
+      const metaCache = await caches.open('sl-meta');
+      const uidRes = await metaCache.match('/__my_uid__');
+      const myUid = uidRes ? await uidRes.text() : '';
+      if (myUid) {
+        const res = await fetch(`${DB_URL}/rooms/__inbox__/${encodeURIComponent(myUid)}.json`);
+        const inbox = await res.json();
+        if (inbox && typeof inbox === 'object') {
+          const items = Object.values(inbox).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+          if (items[0] && items[0].text) {
+            body = items[0].text;
+          }
+        }
+      }
+    } catch (_) {}
+    return self.registration.showNotification(title, {
+      body,
       icon: './icon.svg',
       badge: './icon.svg',
-      tag: data.tag || 'sl-push',
+      tag: 'sl-bg-push',
       renotify: true
-    })
-  );
+    });
+  };
+  event.waitUntil(show());
 });
 
 self.addEventListener('notificationclick', (event) => {

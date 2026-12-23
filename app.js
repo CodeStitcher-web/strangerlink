@@ -2529,13 +2529,18 @@
     }
 
     db.ref(`rooms/${currentRoomId}/messages`).push(payload);
-    if (currentPartnerUid && getFriendById(currentPartnerUid) && !isUserOnline(currentPartnerUid)) {
-      db.ref(`rooms/__inbox__/${currentPartnerUid}/${myUid}`).set({
-        from: myUid,
-        roomId: currentRoomId,
-        text: check.text.slice(0, 120),
-        ts: firebase.database.ServerValue.TIMESTAMP
-      }).catch(() => {});
+    if (currentPartnerUid && getFriendById(currentPartnerUid)) {
+      if (!isUserOnline(currentPartnerUid)) {
+        db.ref(`rooms/__inbox__/${currentPartnerUid}/${myUid}`).set({
+          from: myUid,
+          roomId: currentRoomId,
+          text: check.text.slice(0, 120),
+          ts: firebase.database.ServerValue.TIMESTAMP
+        }).catch(() => {});
+      }
+      if (typeof triggerRemotePush === 'function') {
+        triggerRemotePush(currentPartnerUid);
+      }
     }
     playSound('send');
 
@@ -3623,13 +3628,64 @@
   let notifPrivacy = localStorage.getItem('sl_notif_priv') === '1';
   let unreadBadgeCount = 0;
 
+  const PUSH_WORKER_URL = 'https://strangerlink-push.ratul12208108.workers.dev';
+  const VAPID_PUBLIC_KEY = 'BKB_uuwpIkVMHG6V8MQcg1c3F7ZxE8Fft-iW_6dAjQXaoguKzPYzZuK_Am2PPo3v82DjhGNHT7TQQ9hQxpJYvzc';
+
+  function urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+    return outputArray;
+  }
+
+  async function registerBackgroundPush() {
+    if (!notifEnabled || !myUid) return;
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    try {
+      if ('caches' in window) {
+        const metaCache = await caches.open('sl-meta');
+        await metaCache.put('/__my_uid__', new Response(myUid));
+      }
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+        });
+      }
+      await fetch(`${PUSH_WORKER_URL}/subscribe`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uid: myUid, subscription: sub.toJSON() })
+      });
+    } catch (_) {}
+  }
+
+  function triggerRemotePush(targetUid) {
+    if (!targetUid) return;
+    fetch(`${PUSH_WORKER_URL}/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetUid })
+    }).catch(() => {});
+  }
+
   if (notifToggle) {
     notifToggle.checked = notifEnabled;
     notifToggle.addEventListener('change', async () => {
       notifEnabled = notifToggle.checked;
       localStorage.setItem('sl_notif_on', notifEnabled ? '1' : '0');
       if (notifEnabled && 'Notification' in window && Notification.permission === 'default') {
-        try { await Notification.requestPermission(); } catch (_) {}
+        try {
+          const perm = await Notification.requestPermission();
+          if (perm === 'granted') registerBackgroundPush();
+        } catch (_) {}
+      } else if (notifEnabled) {
+        registerBackgroundPush();
       }
     });
   }
@@ -3644,11 +3700,18 @@
   // Ask notification permission on 2nd+ app visit or when starting chat
   function maybePromptNotifications() {
     if (!notifEnabled || !('Notification' in window)) return;
+    if (Notification.permission === 'granted') {
+      registerBackgroundPush();
+      return;
+    }
     if (Notification.permission === 'default' && !localStorage.getItem('sl_notif_prompted')) {
       localStorage.setItem('sl_notif_prompted', '1');
-      Notification.requestPermission().catch(() => {});
+      Notification.requestPermission().then((perm) => {
+        if (perm === 'granted') registerBackgroundPush();
+      }).catch(() => {});
     }
   }
+  registerBackgroundPush();
   try {
     const visits = Number(localStorage.getItem('sl_visit_num') || '0') + 1;
     localStorage.setItem('sl_visit_num', String(visits));
