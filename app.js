@@ -556,8 +556,22 @@
   const joinRoomBtn = document.getElementById('join-room-btn');
   const createRoomBtn = document.getElementById('create-room-btn');
 
-  const toolTodBtn = document.getElementById('tool-tod-btn');
-  const toolWyrBtn = document.getElementById('tool-wyr-btn');
+  const toolWordChainBtn = document.getElementById('tool-wordchain-btn');
+  const wordChainDock = document.getElementById('wordchain-dock');
+  const wcTimerBadge = document.getElementById('wc-timer-badge');
+  const wcTimerFill = document.getElementById('wc-timer-fill');
+  const wcScoreMe = document.getElementById('wc-score-me');
+  const wcScoreOpp = document.getElementById('wc-score-opp');
+  const wcTurnText = document.getElementById('wc-turn-text');
+  const wcWordDisplay = document.getElementById('wc-word-display');
+  const wcNextHint = document.getElementById('wc-next-hint');
+  const wcTrail = document.getElementById('wc-trail');
+  const wcForm = document.getElementById('wc-form');
+  const wcInput = document.getElementById('wc-input');
+  const wcSubmitBtn = document.getElementById('wc-submit-btn');
+  const wcResetBtn = document.getElementById('wc-reset-btn');
+  const wcCloseBtn = document.getElementById('wc-close-btn');
+  const wcError = document.getElementById('wc-error');
   const toolBoardBtn = document.getElementById('tool-board-btn');
 
   const boardDock = document.getElementById('board-dock');
@@ -2007,6 +2021,7 @@
     clearTimeout(aiReplyTimer);
     stopChatTimer();
     closeGameDock();
+    if (typeof closeWordChainDock === 'function') closeWordChainDock();
     closeBoardDock();
     cancelVoiceNote();
     endVoiceCall(false);
@@ -2533,8 +2548,9 @@
     // 8. WebRTC Voice Call signaling listener
     wireCallListeners(roomRef, partnerUid);
 
-    // 9. Shared Live Whiteboard listener
+    // 9. Shared Live Whiteboard & Word Chain listeners
     wireBoardListeners(roomRef);
+    if (typeof wireWordChainListener === 'function') wireWordChainListener(roomRef);
 
     publishReadWatermark();
   }
@@ -3593,6 +3609,7 @@
     gameRef.on('value', onGame);
     roomListeners.push({ ref: gameRef, event: 'value', cb: onGame });
     wireBoardListeners(roomRef);
+    if (typeof wireWordChainListener === 'function') wireWordChainListener(roomRef);
   }
 
   if (createRoomBtn) {
@@ -3683,75 +3700,265 @@
     });
   }
 
-  // 4. Truth or Dare & Would You Rather
-  const TOD_PROMPTS = [
-    { kind: 'TRUTH', text: 'What is one secret you have never told anyone in real life?' },
-    { kind: 'TRUTH', text: 'Who was your very first crush and what happened?' },
-    { kind: 'TRUTH', text: 'What is the most embarrassing thing in your search history?' },
-    { kind: 'TRUTH', text: 'If you could erase one memory from your life, which would it be?' },
-    { kind: 'DARE', text: 'Send a voice note singing the chorus of your favorite song!' },
-    { kind: 'DARE', text: 'Draw a self-portrait on the Live Whiteboard in 20 seconds!' },
-    { kind: 'DARE', text: 'Describe your day using only 5 emojis.' },
-    { kind: 'DARE', text: 'Confess something random you did as a kid.' }
-  ];
+  // 4. Word Chain (শব্দ খেলা) with 20s Countdown Timer
+  const WC_SEEDS = ['Bangla', 'Apple', 'Tiger', 'Rocket', 'Ocean', 'Music', 'Planet', 'River', 'Eagle', 'Light'];
+  const WC_AI_DICT = {
+    A: ['Anchor', 'Aurora', 'Atlas', 'Amber'], B: ['Bridge', 'Breeze', 'Beacon', 'Bamboo'],
+    C: ['Castle', 'Canyon', 'Comet', 'Coral'], D: ['Desert', 'Dolphin', 'Diamond', 'Dragon'],
+    E: ['Engine', 'Emerald', 'Eclipse', 'Echo'], F: ['Forest', 'Falcon', 'Feather', 'Flame'],
+    G: ['Galaxy', 'Glacier', 'Garden', 'Guitar'], H: ['Horizon', 'Harbor', 'Hammer', 'Honey'],
+    I: ['Island', 'Igloo', 'Ivory', 'Impact'], J: ['Jungle', 'Jacket', 'Jasper', 'Journey'],
+    K: ['Kingdom', 'Kettle', 'Knight', 'Kite'], L: ['Lantern', 'Lagoon', 'Legend', 'Lotus'],
+    M: ['Meteor', 'Meadow', 'Mirror', 'Marble'], N: ['Nebula', 'Nectar', 'Needle', 'Nomad'],
+    O: ['Oracle', 'Orbit', 'Orchid', 'Oyster'], P: ['Palace', 'Phoenix', 'Planet', 'Prism'],
+    Q: ['Quartz', 'Quiver', 'Quest', 'Quill'], R: ['Rocket', 'Rainbow', 'Rhythm', 'River'],
+    S: ['Summit', 'Silver', 'Safari', 'Signal'], T: ['Thunder', 'Temple', 'Trophy', 'Tunnel'],
+    U: ['Umbrella', 'Unicorn', 'Utopia', 'Update'], V: ['Valley', 'Velvet', 'Vortex', 'Voyage'],
+    W: ['Whisper', 'Willow', 'Window', 'Wonder'], X: ['Xenon', 'Xylophone'],
+    Y: ['Yonder', 'Yellow', 'Yacht'], Z: ['Zenith', 'Zephyr', 'Zebra', 'Zigzag']
+  };
+  let wcState = null;
+  let wcTimerInt = null;
+  let wcListenerRef = null;
+  let wcAiTimer = null;
 
-  const WYR_PROMPTS = [
-    { q: 'Would you rather...', a: 'Always have to speak your mind', b: 'Never be able to speak again' },
-    { q: 'Would you rather...', a: 'Know the date of your death', b: 'Know the cause of your death' },
-    { q: 'Would you rather...', a: 'Travel 100 years into the past', b: 'Travel 100 years into the future' },
-    { q: 'Would you rather...', a: 'Have unlimited money but no friends', b: 'Have true friends but always be broke' },
-    { q: 'Would you rather...', a: 'Read minds whenever you want', b: 'Be invisible whenever you want' }
-  ];
+  function showWcError(msg) {
+    if (!wcError) return;
+    wcError.textContent = msg;
+    wcError.classList.remove('hidden');
+    setTimeout(() => { if (wcError) wcError.classList.add('hidden'); }, 2200);
+  }
 
-  function voteWyr(msgId, optKey) {
-    if (!msgId || !myUid) return;
-    if (isAiChat) {
-      const entry = typeof msgElements !== 'undefined' && msgElements.get(msgId);
-      if (entry && entry.data) {
-        entry.data.votes = entry.data.votes || {};
-        entry.data.votes[myUid] = optKey;
-        if (typeof renderBubbleContent === 'function') renderBubbleContent(entry.bubble, entry.data);
+  function closeWordChainDock() {
+    clearInterval(wcTimerInt);
+    clearTimeout(wcAiTimer);
+    wcTimerInt = null;
+    wcAiTimer = null;
+    wcState = null;
+    if (wcListenerRef) {
+      try { wcListenerRef.off(); } catch (_) {}
+      wcListenerRef = null;
+    }
+    if (wordChainDock) wordChainDock.classList.add('hidden');
+  }
+
+  function updateWcTimerUi() {
+    if (!wcState || !wcTimerBadge || !wcTimerFill) return;
+    if (wcState.endedReason) {
+      wcTimerBadge.textContent = '⏱️ 0s';
+      wcTimerBadge.classList.add('danger');
+      wcTimerFill.style.width = '0%';
+      wcTimerFill.className = 'wc-timer-fill danger';
+      return;
+    }
+    const elapsed = Math.max(0, (Date.now() - (wcState.turnStartedAt || Date.now())) / 1000);
+    const left = Math.max(0, Math.ceil(20 - elapsed));
+    const pct = Math.max(0, Math.min(100, ((20 - elapsed) / 20) * 100));
+    wcTimerBadge.textContent = `⏱️ ${left}s`;
+    wcTimerBadge.classList.toggle('danger', left <= 5);
+    wcTimerFill.style.width = `${pct}%`;
+    wcTimerFill.className = `wc-timer-fill${left <= 5 ? ' danger' : (left <= 10 ? ' warn' : '')}`;
+
+    if (left <= 0 && !wcState.endedReason) {
+      const loser = wcState.turnUid;
+      const oppScoreKey = isAiChat ? CS_AI_UID : (currentPartnerUid || 'opp');
+      const nextWinner = loser === myUid ? oppScoreKey : myUid;
+      const nextScores = Object.assign({}, wcState.scores || {});
+      nextScores[nextWinner] = (nextScores[nextWinner] || 0) + 1;
+      const ended = Object.assign({}, wcState, {
+        endedReason: "Time's up!",
+        winnerUid: nextWinner,
+        scores: nextScores
+      });
+      if (isAiChat) {
+        renderWordChainState(ended);
+      } else if (currentRoomId) {
+        db.ref(`rooms/${currentRoomId}/wordchain`).set(ended).catch(() => {});
       }
-      return;
+      playSound('end');
     }
-    if (!currentRoomId) return;
-    db.ref(`rooms/${currentRoomId}/messages/${msgId}/votes/${myUid}`).set(optKey).catch(() => {});
   }
 
-  function sendGameCard(payload) {
-    if (plusMenu) plusMenu.classList.add('hidden');
+  function renderWordChainState(st) {
+    if (!st || !wordChainDock) return;
+    wcState = st;
+    wordChainDock.classList.remove('hidden');
+
+    const words = Array.isArray(st.words) ? st.words : (st.words ? Object.values(st.words) : ['Bangla']);
+    const currentWord = String(words[words.length - 1] || 'Bangla');
+    const reqChar = currentWord.slice(-1).toUpperCase();
+
+    if (wcWordDisplay) {
+      wcWordDisplay.innerHTML = '';
+      const prefix = document.createElement('span');
+      prefix.textContent = currentWord.slice(0, -1);
+      const last = document.createElement('span');
+      last.className = 'wc-last-letter';
+      last.textContent = currentWord.slice(-1).toUpperCase();
+      wcWordDisplay.appendChild(prefix);
+      wcWordDisplay.appendChild(last);
+    }
+    if (wcNextHint) {
+      wcNextHint.innerHTML = st.endedReason
+        ? `⏱️ <strong>${st.endedReason}</strong> ${st.winnerUid === myUid ? 'You win the round!' : 'Opponent wins the round!'}`
+        : `Next word starts with: <strong>${reqChar}</strong>`;
+    }
+
+    const scores = st.scores || {};
+    const mySc = scores[myUid] || 0;
+    const oppSc = Object.entries(scores).filter(([k]) => k !== myUid).reduce((a, [, v]) => a + (v || 0), 0);
+    if (wcScoreMe) wcScoreMe.textContent = `You: ${mySc}`;
+    if (wcScoreOpp) wcScoreOpp.textContent = `${isAiChat ? 'Stranger AI' : 'Opponent'}: ${oppSc}`;
+
+    const isMyTurn = !st.endedReason && (st.turnUid === myUid || (isPrivateGroup && st.lastBy !== myUid));
+    if (wcTurnText) {
+      wcTurnText.textContent = st.endedReason
+        ? 'Round Over'
+        : (isMyTurn ? '🟢 Your Turn!' : `⏳ ${isAiChat ? 'Stranger AI' : 'Stranger'}'s Turn`);
+    }
+    if (wcInput && wcSubmitBtn) {
+      wcInput.disabled = !isMyTurn;
+      wcSubmitBtn.disabled = !isMyTurn;
+      wcInput.placeholder = isMyTurn ? `Word starting with ${reqChar}...` : 'Wait for your turn...';
+      if (isMyTurn && document.activeElement !== messageInput) {
+        setTimeout(() => { try { wcInput.focus(); } catch (_) {} }, 40);
+      }
+    }
+
+    if (wcTrail) {
+      wcTrail.innerHTML = '';
+      words.slice(-6).forEach((w) => {
+        const chip = document.createElement('span');
+        chip.className = 'wc-trail-chip';
+        chip.textContent = w;
+        wcTrail.appendChild(chip);
+      });
+      wcTrail.scrollLeft = wcTrail.scrollWidth;
+    }
+
+    clearInterval(wcTimerInt);
+    updateWcTimerUi();
+    if (!st.endedReason) {
+      wcTimerInt = setInterval(updateWcTimerUi, 200);
+    }
+  }
+
+  function startNewWordChain() {
+    const seed = WC_SEEDS[Math.floor(Math.random() * WC_SEEDS.length)];
+    const initial = {
+      active: true,
+      words: [seed],
+      lastBy: null,
+      turnUid: myUid,
+      scores: wcState && wcState.scores ? wcState.scores : {},
+      turnStartedAt: Date.now(),
+      endedReason: null,
+      winnerUid: null
+    };
     if (isAiChat) {
-      const id = 'local_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
-      const msgData = Object.assign({ id, from: myUid, ts: Date.now(), votes: {} }, payload);
-      addChatBubble(id, msgData);
-      playSound('send');
-      const promptText = payload.type === 'tod'
-        ? `Let's play Truth or Dare! My card is [${(payload.kind || 'truth').toUpperCase()}]: "${payload.text}". Play along!`
-        : `Would You Rather: Option A "${payload.optA}" OR Option B "${payload.optB}"? Pick one and explain briefly!`;
-      if (typeof handleUserMessageToAi === 'function') handleUserMessageToAi(promptText);
-      return;
+      renderWordChainState(initial);
+    } else if (currentRoomId) {
+      db.ref(`rooms/${currentRoomId}/wordchain`).set(initial).catch(() => {});
     }
-    if (!currentRoomId || !myUid) return;
-    const cardPayload = Object.assign({
-      from: myUid,
-      ts: firebase.database.ServerValue.TIMESTAMP
-    }, payload);
-    if (isPrivateGroup && myPrivateNum) cardPayload.senderNum = myPrivateNum;
-    db.ref(`rooms/${currentRoomId}/messages`).push(cardPayload).catch(() => {});
-    playSound('send');
   }
 
-  if (toolTodBtn) {
-    toolTodBtn.addEventListener('click', () => {
-      const item = TOD_PROMPTS[Math.floor(Math.random() * TOD_PROMPTS.length)];
-      sendGameCard({ type: 'tod', kind: item.kind.toLowerCase(), text: item.text });
+  function wireWordChainListener(roomRef) {
+    if (wcListenerRef) wcListenerRef.off();
+    wcListenerRef = roomRef.child('wordchain');
+    wcListenerRef.on('value', (snap) => {
+      const val = snap.val();
+      if (val && val.active) renderWordChainState(val);
+      else {
+        clearInterval(wcTimerInt);
+        if (wordChainDock) wordChainDock.classList.add('hidden');
+      }
     });
   }
 
-  if (toolWyrBtn) {
-    toolWyrBtn.addEventListener('click', () => {
-      const item = WYR_PROMPTS[Math.floor(Math.random() * WYR_PROMPTS.length)];
-      sendGameCard({ type: 'wyr', text: item.q, optA: item.a, optB: item.b });
+  if (toolWordChainBtn) {
+    toolWordChainBtn.addEventListener('click', () => {
+      if (plusMenu) plusMenu.classList.add('hidden');
+      if (chatState !== 'connected') return;
+      startNewWordChain();
+    });
+  }
+  if (wcResetBtn) {
+    wcResetBtn.addEventListener('click', () => startNewWordChain());
+  }
+  if (wcCloseBtn) {
+    wcCloseBtn.addEventListener('click', () => {
+      if (!isAiChat && currentRoomId) {
+        db.ref(`rooms/${currentRoomId}/wordchain`).remove().catch(() => {});
+      }
+      closeWordChainDock();
+    });
+  }
+  if (wcForm) {
+    wcForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!wcState || wcState.endedReason) return;
+      const raw = (wcInput.value || '').trim().replace(/[^a-zA-Z]/g, '');
+      if (raw.length < 2) {
+        showWcError('Enter a valid word (at least 2 letters).');
+        return;
+      }
+      const words = Array.isArray(wcState.words) ? wcState.words : Object.values(wcState.words || []);
+      const lastWord = String(words[words.length - 1] || '');
+      const reqChar = lastWord.slice(-1).toLowerCase();
+      if (raw[0].toLowerCase() !== reqChar) {
+        showWcError(`Word must start with "${reqChar.toUpperCase()}"!`);
+        return;
+      }
+      if (words.some((w) => String(w).toLowerCase() === raw.toLowerCase())) {
+        showWcError(`"${raw}" was already used!`);
+        return;
+      }
+
+      const pretty = raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
+      const nextWords = words.concat([pretty]);
+      const nextScores = Object.assign({}, wcState.scores || {});
+      nextScores[myUid] = (nextScores[myUid] || 0) + 1;
+      wcInput.value = '';
+      playSound('send');
+      if (typeof haptic === 'function') haptic(12);
+
+      const nextTurn = isAiChat ? CS_AI_UID : (isPrivateGroup ? 'anyone' : (currentPartnerUid || 'opp'));
+      const nextState = {
+        active: true,
+        words: nextWords,
+        lastBy: myUid,
+        turnUid: nextTurn,
+        scores: nextScores,
+        turnStartedAt: Date.now(),
+        endedReason: null,
+        winnerUid: null
+      };
+
+      if (isAiChat) {
+        renderWordChainState(nextState);
+        const aiReq = pretty.slice(-1).toUpperCase();
+        const pool = (WC_AI_DICT[aiReq] || ['Apple']).filter((w) => !nextWords.some((u) => u.toLowerCase() === w.toLowerCase()));
+        const aiPick = pool[Math.floor(Math.random() * pool.length)] || (aiReq + 'on');
+        clearTimeout(wcAiTimer);
+        wcAiTimer = setTimeout(() => {
+          if (!wcState || wcState.endedReason || !isAiChat) return;
+          const aiScores = Object.assign({}, wcState.scores || {});
+          aiScores[CS_AI_UID] = (aiScores[CS_AI_UID] || 0) + 1;
+          playSound('receive');
+          renderWordChainState({
+            active: true,
+            words: nextWords.concat([aiPick]),
+            lastBy: CS_AI_UID,
+            turnUid: myUid,
+            scores: aiScores,
+            turnStartedAt: Date.now(),
+            endedReason: null,
+            winnerUid: null
+          });
+        }, 1100);
+      } else if (currentRoomId) {
+        db.ref(`rooms/${currentRoomId}/wordchain`).set(nextState).catch(() => {});
+      }
     });
   }
 

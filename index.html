@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=14" />
+  <link rel="stylesheet" href="styles.css?v=15" />
 </head>
 <body>
   <!-- Sticky Minimalist StrangerLink Header -->
@@ -362,6 +362,34 @@
           </div>
         </div>
 
+        <!-- Docked In-Chat Word Chain Game (20s Timer) -->
+        <div class="game-dock wc-dock hidden" id="wordchain-dock">
+          <div class="game-dock-header">
+            <span class="game-dock-title">🔤 Word Chain</span>
+            <div class="game-dock-actions">
+              <span class="wc-timer-badge" id="wc-timer-badge">⏱️ 20s</span>
+              <button type="button" class="btn-outline-sm" id="wc-reset-btn">Reset</button>
+              <button type="button" class="reply-preview-close" id="wc-close-btn" aria-label="Close Word Chain">&times;</button>
+            </div>
+          </div>
+          <div class="wc-timer-track"><div class="wc-timer-fill" id="wc-timer-fill"></div></div>
+          <div class="wc-score-row">
+            <span class="wc-score-pill" id="wc-score-me">You: 0</span>
+            <span class="wc-turn-pill" id="wc-turn-text">Your Turn</span>
+            <span class="wc-score-pill" id="wc-score-opp">Opponent: 0</span>
+          </div>
+          <div class="wc-hero">
+            <div class="wc-word-display" id="wc-word-display"></div>
+            <div class="wc-next-hint" id="wc-next-hint">Next word starts with: <strong>E</strong></div>
+          </div>
+          <div class="wc-trail" id="wc-trail"></div>
+          <form class="wc-input-row" id="wc-form" autocomplete="off">
+            <input type="text" id="wc-input" class="wc-input" placeholder="Type a word..." maxlength="28" />
+            <button type="submit" class="btn-accept-sm" id="wc-submit-btn">Play</button>
+          </form>
+          <div class="wc-error hidden" id="wc-error"></div>
+        </div>
+
         <!-- Typing Indicator -->
         <div class="typing-row hidden" id="typing-indicator">
           <span class="typing-dots"><span></span><span></span><span></span></span>
@@ -397,11 +425,8 @@
           <div class="plus-menu-wrap">
             <button type="button" class="btn-plus" id="plus-btn" title="Games, Doodle, Voice & Vanish Mode" disabled>+</button>
             <div class="plus-menu hidden" id="plus-menu">
-              <button type="button" class="plus-menu-item" id="tool-tod-btn">
-                <span>🎡</span><span>Truth or Dare</span>
-              </button>
-              <button type="button" class="plus-menu-item" id="tool-wyr-btn">
-                <span>⚖️</span><span>Would You Rather</span>
+              <button type="button" class="plus-menu-item" id="tool-wordchain-btn">
+                <span>🔤</span><span>Word Chain</span>
               </button>
               <button type="button" class="plus-menu-item" id="tool-ttt-btn">
                 <span>🎮</span><span>Tic-Tac-Toe</span>
@@ -600,6 +625,6 @@
   <!-- Firebase Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="app.js?v=37"></script>
+  <script src="app.js?v=38"></script>
 </body>
 </html>
