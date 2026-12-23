@@ -200,12 +200,75 @@
     persistFriendChats();
   }
 
-  function removeFriendById(id) {
-    savedFriends = savedFriends.filter((f) => f.id !== id);
-    delete friendChats[id];
+  function unfriendById(id) {
+    const f = getFriendById(id);
+    if (!f) return;
+    if (f.unfriended) {
+      if (!window.confirm(`Remove ${f.name} from your list completely?`)) return;
+      savedFriends = savedFriends.filter((x) => x.id !== id);
+      delete friendChats[id];
+      persistFriends();
+      persistFriendChats();
+      renderFriendsList();
+      return;
+    }
+    if (!window.confirm(`Are you sure you want to unfriend ${f.name}? You can still view history or add them back later.`)) return;
+    f.unfriended = true;
     persistFriends();
-    persistFriendChats();
     renderFriendsList();
+    db.ref(`invites/${id}`).set({
+      type: 'unfriend',
+      from: myUid,
+      ts: firebase.database.ServerValue.TIMESTAMP
+    }).catch(() => {});
+    showToast(`${f.name} unfriended`);
+  }
+
+  function deleteFriendChatById(id) {
+    const f = getFriendById(id);
+    const name = f ? f.name : 'this friend';
+    if (!window.confirm(`Delete all chat history with ${name}?`)) return;
+    delete friendChats[id];
+    persistFriendChats();
+    const pair = [myUid, id].sort();
+    db.ref(`rooms/df_${pair[0]}_${pair[1]}/messages`).remove().catch(() => {});
+    if (currentPartnerUid === id && chatState === 'connected') {
+      clearMessages();
+      addSystemMessage(`Chat history with ${name} deleted.`);
+    }
+    renderFriendsList();
+    showToast('Chat deleted');
+  }
+
+  function reAddFriendById(id) {
+    const f = getFriendById(id);
+    if (!f) return;
+    f.unfriended = false;
+    persistFriends();
+    renderFriendsList();
+    db.ref(`invites/${id}`).set({
+      type: 'friend_readd',
+      from: myUid,
+      ts: firebase.database.ServerValue.TIMESTAMP
+    }).catch(() => {});
+    showToast(`Friend request sent to ${f.name}`);
+  }
+
+  function openFriendHistory(friend) {
+    friendsModal.classList.add('hidden');
+    leaveQueue();
+    cleanupRoom(true);
+    clearMessages();
+    showChatView();
+    chatState = 'ended';
+    currentPartnerUid = friend.id;
+    reportBtn.classList.add('hidden');
+    setComposerEnabled(false);
+    setStatus('ended', friend.name, 'Unfriended • Read-only history');
+    loadSavedHistoryIntoFeed(friend.id);
+    if ((friendChats[friend.id] || []).length === 0) {
+      addSystemMessage(`No saved messages with ${friend.name}.`);
+    }
   }
 
   const FRIEND_MSG_THRESHOLD = 10;
@@ -710,6 +773,34 @@
     const invite = snap.val();
     if (!invite || !invite.roomId) return;
 
+    if (invite.type === 'unfriend') {
+      myInviteRef.remove();
+      const friend = getFriendById(invite.from);
+      if (friend) {
+        friend.unfriended = true;
+        persistFriends();
+        if (!friendsModal.classList.contains('hidden')) renderFriendsList();
+        showToast(`${friend.name} unfriended you`);
+      }
+      return;
+    }
+
+    if (invite.type === 'friend_readd') {
+      myInviteRef.remove();
+      const friend = getFriendById(invite.from);
+      if (friend) {
+        friend.unfriended = false;
+        persistFriends();
+        if (!friendsModal.classList.contains('hidden')) renderFriendsList();
+        if (typeof showWhatsAppBanner === 'function') {
+          showWhatsAppBanner(friend, 'Added you back as a friend!', `df_${[myUid, friend.id].sort().join('_')}`);
+        } else {
+          showToast(`${friend.name} added you back!`);
+        }
+      }
+      return;
+    }
+
     if (invite.type === 'friend_chat') {
       myInviteRef.remove();
       const friend = getFriendById(invite.from);
@@ -911,9 +1002,11 @@
       const lastMsg = history.length > 0 ? history[history.length - 1] : null;
       const subEl = document.createElement('div');
       subEl.className = lastMsg ? 'friend-last-msg' : 'friend-sub';
-      subEl.textContent = lastMsg
-        ? (lastMsg.deleted ? 'Message unsent' : `${lastMsg.from === myUid ? 'You: ' : ''}${lastMsg.text}`)
-        : (online ? 'Online now' : 'Offline');
+      subEl.textContent = f.unfriended
+        ? 'Unfriended • History saved'
+        : (lastMsg
+          ? (lastMsg.deleted ? 'Message unsent' : `${lastMsg.from === myUid ? 'You: ' : ''}${lastMsg.text}`)
+          : (online ? 'Online now' : 'Offline'));
       meta.appendChild(nameEl);
       meta.appendChild(subEl);
       info.appendChild(dot);
@@ -921,37 +1014,79 @@
 
       const actions = document.createElement('div');
       actions.className = 'friend-row-actions';
-      const chatBtn = document.createElement('button');
-      chatBtn.type = 'button';
-      chatBtn.className = online ? 'btn-accept-sm' : 'btn-outline-sm';
-      chatBtn.textContent = online ? 'Chat' : 'Message';
-      chatBtn.addEventListener('click', () => startDirectFriendChat(f, online));
 
-      const muteBtn = document.createElement('button');
-      muteBtn.type = 'button';
-      muteBtn.className = 'btn-outline-sm';
-      muteBtn.style.padding = '6px 10px';
-      const muted = typeof isFriendMuted === 'function' && isFriendMuted(f.id);
-      muteBtn.textContent = muted ? '🔕' : '🔔';
-      muteBtn.title = muted ? 'Unmute notifications' : 'Mute notifications';
-      muteBtn.addEventListener('click', () => {
-        if (typeof toggleMuteFriend === 'function') {
-          const nowMuted = toggleMuteFriend(f.id);
-          muteBtn.textContent = nowMuted ? '🔕' : '🔔';
-          showToast(nowMuted ? `${f.name} muted` : `${f.name} unmuted`);
-        }
-      });
+      if (f.unfriended) {
+        const histBtn = document.createElement('button');
+        histBtn.type = 'button';
+        histBtn.className = 'btn-outline-sm';
+        histBtn.textContent = 'History';
+        histBtn.addEventListener('click', () => openFriendHistory(f));
 
-      const removeBtn = document.createElement('button');
-      removeBtn.type = 'button';
-      removeBtn.className = 'friend-remove-btn';
-      removeBtn.textContent = '×';
-      removeBtn.title = 'Remove friend';
-      removeBtn.addEventListener('click', () => removeFriendById(f.id));
+        const reAddBtn = document.createElement('button');
+        reAddBtn.type = 'button';
+        reAddBtn.className = 'btn-accept-sm';
+        reAddBtn.textContent = 'Add Friend';
+        reAddBtn.addEventListener('click', () => reAddFriendById(f.id));
 
-      actions.appendChild(chatBtn);
-      actions.appendChild(muteBtn);
-      actions.appendChild(removeBtn);
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn-outline-sm';
+        delBtn.textContent = 'Delete Chat';
+        delBtn.addEventListener('click', () => deleteFriendChatById(f.id));
+
+        const remBtn = document.createElement('button');
+        remBtn.type = 'button';
+        remBtn.className = 'friend-remove-btn';
+        remBtn.textContent = '×';
+        remBtn.title = 'Remove from list';
+        remBtn.addEventListener('click', () => unfriendById(f.id));
+
+        actions.appendChild(histBtn);
+        actions.appendChild(reAddBtn);
+        actions.appendChild(delBtn);
+        actions.appendChild(remBtn);
+      } else {
+        const chatBtn = document.createElement('button');
+        chatBtn.type = 'button';
+        chatBtn.className = online ? 'btn-accept-sm' : 'btn-outline-sm';
+        chatBtn.textContent = online ? 'Chat' : 'Message';
+        chatBtn.addEventListener('click', () => startDirectFriendChat(f, online));
+
+        const muteBtn = document.createElement('button');
+        muteBtn.type = 'button';
+        muteBtn.className = 'btn-outline-sm';
+        muteBtn.style.padding = '6px 10px';
+        const muted = typeof isFriendMuted === 'function' && isFriendMuted(f.id);
+        muteBtn.textContent = muted ? '🔕' : '🔔';
+        muteBtn.title = muted ? 'Unmute notifications' : 'Mute notifications';
+        muteBtn.addEventListener('click', () => {
+          if (typeof toggleMuteFriend === 'function') {
+            const nowMuted = toggleMuteFriend(f.id);
+            muteBtn.textContent = nowMuted ? '🔕' : '🔔';
+            showToast(nowMuted ? `${f.name} muted` : `${f.name} unmuted`);
+          }
+        });
+
+        const delChatBtn = document.createElement('button');
+        delChatBtn.type = 'button';
+        delChatBtn.className = 'btn-outline-sm';
+        delChatBtn.style.padding = '6px 9px';
+        delChatBtn.textContent = '🗑️';
+        delChatBtn.title = 'Delete chat';
+        delChatBtn.addEventListener('click', () => deleteFriendChatById(f.id));
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'friend-remove-btn';
+        removeBtn.textContent = '×';
+        removeBtn.title = 'Unfriend';
+        removeBtn.addEventListener('click', () => unfriendById(f.id));
+
+        actions.appendChild(chatBtn);
+        actions.appendChild(muteBtn);
+        actions.appendChild(delChatBtn);
+        actions.appendChild(removeBtn);
+      }
 
       row.appendChild(info);
       row.appendChild(actions);
