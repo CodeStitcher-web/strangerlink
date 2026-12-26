@@ -769,17 +769,28 @@
     }
     const now = Date.now();
     let activeCount = 0;
+    let bdCount = 0;
+    let globalCount = 0;
+    let queueCount = 0;
     latestPresenceSnap.forEach((child) => {
       const val = child.val();
       const ts = val && typeof val.ts === 'number' ? val.ts : 0;
       const age = now - ts;
       if (child.key === myUid || (ts > 0 && age < PRESENCE_TTL_MS)) {
         activeCount++;
+        const reg = (val && val.region) ? String(val.region).toUpperCase() : 'BD';
+        if (reg === 'BD') bdCount++;
+        else globalCount++;
+        if (val && val.state === 'searching') queueCount++;
       } else if (ts > 0 && age > PRESENCE_STALE_MS) {
         db.ref(`presence/${child.key}`).remove().catch(() => {});
       }
     });
     onlineCountEl.textContent = Math.max(1, activeCount);
+    const regionLivePill = document.getElementById('region-live-pill');
+    if (regionLivePill) {
+      regionLivePill.textContent = `BD: ${bdCount} • Global: ${globalCount} • Queue: ${queueCount}`;
+    }
     if (!friendsModal.classList.contains('hidden')) renderFriendsList();
   }
 
@@ -1729,6 +1740,27 @@
       img.src = msgData.image;
       img.alt = 'Doodle sketch';
       bubble.appendChild(img);
+      return;
+    }
+
+    if (msgData.type === 'photo' && msgData.image) {
+      const isMine = msgData.from === myUid;
+      const wrap = document.createElement('div');
+      wrap.className = 'photo-blur-wrap' + (isMine ? '' : ' blurred');
+      const img = document.createElement('img');
+      img.className = 'photo-blur-img';
+      img.src = msgData.image;
+      img.alt = 'Shared photo';
+      const badge = document.createElement('div');
+      badge.className = 'photo-reveal-badge';
+      badge.textContent = '👁️ Tap to reveal photo';
+      wrap.appendChild(img);
+      wrap.appendChild(badge);
+      wrap.addEventListener('click', (e) => {
+        e.stopPropagation();
+        wrap.classList.toggle('blurred');
+      });
+      bubble.appendChild(wrap);
       return;
     }
 
@@ -4369,4 +4401,140 @@
       }, 650);
     });
   }
+
+  // ==================== ENTERPRISE: TRANSLATE, PHOTO SHARE, TOPIC CHANNELS & RECONNECT ====================
+  (function initEnterpriseChatFeatures() {
+    // 1. 1-Tap Message Translation (BN <-> EN)
+    const translateBtn = document.getElementById('action-translate-btn');
+    if (translateBtn) {
+      translateBtn.addEventListener('click', async () => {
+        const msg = activeActionMsg;
+        closeActionPopover();
+        if (!msg || !msg.text || msg.text.startsWith('[')) {
+          showToast('Only text messages can be translated');
+          return;
+        }
+        const bubbleEl = document.querySelector(`[data-msg-id="${msg.id}"] .msg-bubble`);
+        if (!bubbleEl) return;
+        let noteEl = bubbleEl.querySelector('.msg-translated-note');
+        if (noteEl) {
+          noteEl.remove();
+          return;
+        }
+        const hasBangla = /[\u0980-\u09FF]/.test(msg.text);
+        const tl = hasBangla ? 'en' : 'bn';
+        showToast('Translating...');
+        try {
+          const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${tl}&dt=t&q=${encodeURIComponent(msg.text)}`;
+          const res = await fetch(url);
+          const json = await res.json();
+          const translated = Array.isArray(json && json[0]) ? json[0].map((part) => part[0]).join('') : '';
+          if (!translated) throw new Error('Empty translation');
+          noteEl = document.createElement('div');
+          noteEl.className = 'msg-translated-note';
+          noteEl.textContent = `🌐 ${translated}`;
+          bubbleEl.appendChild(noteEl);
+        } catch (_) {
+          showToast('Translation unavailable right now');
+        }
+      });
+    }
+
+    // 2. Compressed Photo Sharing with Safety Blur
+    const toolPhotoBtn = document.getElementById('tool-photo-btn');
+    const photoInput = document.getElementById('photo-file-input');
+    if (toolPhotoBtn && photoInput) {
+      toolPhotoBtn.addEventListener('click', () => {
+        plusMenu.classList.add('hidden');
+        if (chatState !== 'connected') return;
+        photoInput.value = '';
+        photoInput.click();
+      });
+
+      photoInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file || chatState !== 'connected') return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 720;
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+              else { w = Math.round((w * maxDim) / h); h = maxDim; }
+            }
+            const c = document.createElement('canvas');
+            c.width = w; c.height = h;
+            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            const dataUrl = c.toDataURL('image/jpeg', 0.65);
+
+            if (isAiChat) {
+              const id = `ai_u_${Date.now()}`;
+              addChatBubble(id, { id, from: myUid, type: 'photo', image: dataUrl, text: '[Photo]', ts: Date.now(), vanish: vanishMode });
+              handleUserMessageToAi('I just shared a photo with you!');
+              return;
+            }
+            if (!currentRoomId) return;
+            const msgRef = db.ref(`rooms/${currentRoomId}/messages`).push();
+            msgRef.set({
+              id: msgRef.key,
+              from: myUid,
+              type: 'photo',
+              image: dataUrl,
+              text: '[Photo]',
+              ts: firebase.database.ServerValue.TIMESTAMP,
+              vanish: vanishMode ? true : null
+            }).catch(() => showToast('Failed to send photo'));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // 3. Always-Active Live Topic Channels
+    document.querySelectorAll('.topic-chip').forEach((chip) => {
+      chip.addEventListener('click', async () => {
+        if (!ageConfirmCheck.checked) {
+          lobbyError.textContent = 'Please confirm you are 18+ first.';
+          lobbyError.classList.remove('hidden');
+          return;
+        }
+        lobbyError.classList.add('hidden');
+        const code = chip.dataset.topicCode;
+        const membersRef = db.ref(`rooms/__privateRooms__/${code}/members`);
+        showToast(`Joining ${chip.textContent.trim()}...`);
+        try {
+          const snap = await membersRef.once('value');
+          const existing = snap.val() || {};
+          const now = Date.now();
+          let maxNum = 0;
+          Object.keys(existing).forEach((uid) => {
+            const m = existing[uid];
+            if (m && m.num > maxNum) maxNum = m.num;
+            if (m && m.ts && (now - m.ts > 120000)) {
+              membersRef.child(uid).remove().catch(() => {});
+            }
+          });
+          const myNum = (existing[myUid] && existing[myUid].num) ? existing[myUid].num : (maxNum + 1);
+          await membersRef.child(myUid).set({ num: myNum, ts: firebase.database.ServerValue.TIMESTAMP });
+          membersRef.child(myUid).onDisconnect().remove();
+          joinPrivateGroupRoom(`topic_${code}`, code, myNum);
+        } catch (_) {
+          showToast('Could not join topic channel');
+        }
+      });
+    });
+
+    // 4. Network Auto-Reconnect Recovery
+    window.addEventListener('offline', () => {
+      showToast('Network lost — waiting to reconnect...');
+    });
+    window.addEventListener('online', () => {
+      showToast('Network restored — reconnecting...');
+      try { firebase.database().goOnline(); } catch (_) {}
+      sendHeartbeat();
+    });
+  })();
 })();

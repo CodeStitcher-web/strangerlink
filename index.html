@@ -176,7 +176,10 @@
       <div class="lobby-card">
         <!-- Region Toggle -->
         <div class="field-group">
-          <label class="field-label">Region</label>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+            <label class="field-label" style="margin-bottom:0;">Region</label>
+            <span class="region-live-bar" id="region-live-pill">BD: 1 &bull; Global: 0 &bull; Queue: 0</span>
+          </div>
           <div class="segmented-control" role="tablist" aria-label="Choose chat region">
             <button type="button" class="seg-btn active" data-region="BD" id="region-bd">Only Bangladesh</button>
             <button type="button" class="seg-btn" data-region="GLOBAL" id="region-global">Global</button>
@@ -252,6 +255,16 @@
             />
             <button type="button" class="btn-outline-sm" id="join-room-btn">Join</button>
             <button type="button" class="btn-outline-sm" id="create-room-btn">Create</button>
+          </div>
+        </div>
+
+        <!-- Always-Active Live Topic Channels -->
+        <div class="field-group">
+          <label class="field-label">Live Topic Channels <span class="field-optional">(always active)</span></label>
+          <div class="topic-channels-row">
+            <button type="button" class="topic-chip" data-topic-room="topic_tech" data-topic-code="TECH">💻 Tech &amp; Dev</button>
+            <button type="button" class="topic-chip" data-topic-room="topic_study" data-topic-code="STUDY">🎓 Study &amp; Uni</button>
+            <button type="button" class="topic-chip" data-topic-room="topic_general" data-topic-code="CHILL">🌙 General BD</button>
           </div>
         </div>
 
@@ -476,6 +489,10 @@
               <button type="button" class="plus-menu-item" id="tool-doodle-btn">
                 <span>🎨</span><span>Doodle Sketch</span>
               </button>
+              <button type="button" class="plus-menu-item" id="tool-photo-btn">
+                <span>📷</span><span>Send Photo</span>
+              </button>
+              <input type="file" id="photo-file-input" accept="image/*" class="hidden" />
               <button type="button" class="plus-menu-item" id="tool-voice-note-btn">
                 <span>🎙️</span><span>Voice Note</span>
               </button>
@@ -537,6 +554,14 @@
           <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
         </svg>
         <span>Copy text</span>
+      </button>
+      <button type="button" class="action-item-btn" id="action-translate-btn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="2" y1="12" x2="22" y2="12"></line>
+          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+        </svg>
+        <span>Translate (BN/EN)</span>
       </button>
       <button type="button" class="action-item-btn hidden" id="action-edit-btn">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

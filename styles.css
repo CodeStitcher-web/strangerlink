@@ -2264,3 +2264,88 @@ body {
   font-weight: 600;
   text-align: center;
 }
+
+/* ==================== REGION BAR, TOPIC CHANNELS, PHOTO BLUR & TRANSLATION ==================== */
+.region-live-bar {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-weight: 600;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+
+.topic-channels-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.topic-chip {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 7px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.topic-chip:hover {
+  background: var(--surface-muted);
+  border-color: var(--border-strong);
+}
+
+.photo-blur-wrap {
+  position: relative;
+  display: inline-block;
+  border-radius: 12px;
+  overflow: hidden;
+  max-width: 240px;
+  cursor: pointer;
+}
+
+.photo-blur-img {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  object-fit: cover;
+  border-radius: 12px;
+  transition: filter 0.25s ease;
+}
+
+.photo-blur-wrap.blurred .photo-blur-img {
+  filter: blur(20px) brightness(0.8);
+}
+
+.photo-reveal-badge {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.28);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 12px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.photo-blur-wrap:not(.blurred) .photo-reveal-badge {
+  display: none;
+}
+
+.msg-translated-note {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px dashed rgba(128, 128, 128, 0.35);
+  font-size: 12px;
+  opacity: 0.92;
+  line-height: 1.4;
+}
