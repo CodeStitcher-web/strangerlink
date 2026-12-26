@@ -741,14 +741,78 @@
     return 'lobby';
   }
 
+  function detectOsAndBrowser() {
+    const ua = navigator.userAgent || '';
+    let os = 'Unknown OS';
+    if (/Windows NT 10\.0/i.test(ua)) os = 'Windows 10/11';
+    else if (/Windows/i.test(ua)) os = 'Windows';
+    else if (/Android\s([\d.]+)/i.test(ua)) os = `Android ${ua.match(/Android\s([\d.]+)/i)[1]}`;
+    else if (/Android/i.test(ua)) os = 'Android';
+    else if (/iPhone|iPad|iPod/i.test(ua)) os = 'iOS';
+    else if (/Mac OS X/i.test(ua)) os = 'macOS';
+    else if (/Linux/i.test(ua)) os = 'Linux';
+
+    let browser = 'Browser';
+    if (/Edg\//i.test(ua)) browser = 'Edge';
+    else if (/OPR\//i.test(ua) || /Opera/i.test(ua)) browser = 'Opera';
+    else if (/Chrome\//i.test(ua)) browser = 'Chrome';
+    else if (/Firefox\//i.test(ua)) browser = 'Firefox';
+    else if (/Safari\//i.test(ua)) browser = 'Safari';
+    return { os, browser };
+  }
+
+  let cachedGeoInfo = (() => {
+    try {
+      const r = sessionStorage.getItem('sl_geo_info');
+      return r ? JSON.parse(r) : null;
+    } catch (_) { return null; }
+  })();
+
+  if (!cachedGeoInfo) {
+    fetch('https://ipwho.is/')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && d.success !== false && (d.city || d.country)) {
+          cachedGeoInfo = {
+            city: d.city || '',
+            country: d.country || '',
+            isp: (d.connection && d.connection.isp) ? d.connection.isp : ''
+          };
+          try { sessionStorage.setItem('sl_geo_info', JSON.stringify(cachedGeoInfo)); } catch (_) {}
+          sendHeartbeat();
+        }
+      })
+      .catch(() => {});
+  }
+
   function sendHeartbeat() {
     const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '');
+    const { os, browser } = detectOsAndBrowser();
+    const isPwa = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+    const netType = (navigator.connection && navigator.connection.effectiveType) ? navigator.connection.effectiveType : '';
+    let tz = '';
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) {}
+    const locStr = cachedGeoInfo
+      ? [cachedGeoInfo.city, cachedGeoInfo.country].filter(Boolean).join(', ')
+      : '';
+
     presenceRef.set({
       active: true,
       state: getPresenceState(),
       region: typeof selectedRegion !== 'undefined' ? selectedRegion : 'Global',
       mood: typeof selectedMood !== 'undefined' ? selectedMood : 'Chill',
       device: isMobile ? 'Mobile' : 'Desktop',
+      os,
+      browser,
+      pwa: Boolean(isPwa),
+      screen: `${window.screen.width}x${window.screen.height}`,
+      lang: navigator.language || '',
+      tz,
+      net: netType,
+      location: locStr,
+      isp: cachedGeoInfo ? (cachedGeoInfo.isp || '') : '',
+      roomId: (typeof currentRoomId !== 'undefined' && currentRoomId) ? currentRoomId : null,
+      partnerUid: (typeof currentPartnerUid !== 'undefined' && currentPartnerUid) ? currentPartnerUid : null,
       ts: firebase.database.ServerValue.TIMESTAMP
     }).catch(() => {});
   }

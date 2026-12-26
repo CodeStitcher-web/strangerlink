@@ -827,7 +827,9 @@
             const metaEl = document.createElement('div');
             metaEl.className = 'user-meta';
             const secAgo = Math.max(0, Math.round((now - (u.ts || now)) / 1000));
-            metaEl.textContent = `${u.device || 'Web'} • ${u.region || 'Global'} • ${u.mood || 'Chill'} • ${secAgo}s ago`;
+            const osPart = u.os ? `${u.os}${u.browser ? ' (' + u.browser + ')' : ''}` : (u.device || 'Web');
+            const locPart = u.location || u.tz || u.region || 'Global';
+            metaEl.textContent = `${osPart} • ${locPart} • ${secAgo}s ago`;
             left.appendChild(idEl);
             left.appendChild(metaEl);
 
@@ -848,6 +850,13 @@
               right.appendChild(stBadge);
             }
 
+            const detBtn = document.createElement('button');
+            detBtn.type = 'button';
+            detBtn.className = 'btn-xs';
+            detBtn.textContent = 'Details';
+            detBtn.addEventListener('click', () => openUserDetailsModal(u));
+            right.appendChild(detBtn);
+
             const isBlocked = Boolean(blockedMap[u.uid]);
             const blkBtn = document.createElement('button');
             blkBtn.type = 'button';
@@ -865,7 +874,100 @@
           });
         }
 
+        let liveUserRoomRef = null;
+        let liveUserRoomCb = null;
+
+        function stopLiveUserInspect() {
+          if (liveUserRoomRef && liveUserRoomCb) {
+            liveUserRoomRef.off('value', liveUserRoomCb);
+          }
+          liveUserRoomRef = null;
+          liveUserRoomCb = null;
+        }
+
+        if (inspectCloseBtn) {
+          inspectCloseBtn.addEventListener('click', stopLiveUserInspect);
+        }
+
+        function openUserDetailsModal(u) {
+          stopLiveUserInspect();
+          inspectingRoomId = u.roomId || null;
+          inspectTitle.textContent = `User Details • ${u.uid}`;
+          if (inspectEndBtn) inspectEndBtn.classList.toggle('hidden', !u.roomId);
+          inspectMsgs.innerHTML = '';
+
+          const infoBox = document.createElement('div');
+          infoBox.style.cssText = 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px;border-radius:12px;background:var(--surface);border:1px solid var(--border);margin-bottom:12px;font-size:12px;';
+          const rows = [
+            ['OS / Platform', u.os || 'Unknown'],
+            ['Browser', u.browser || 'Unknown'],
+            ['Device Type', `${u.device || 'Web'}${u.pwa ? ' (PWA App)' : ''}`],
+            ['Location (IP)', u.location || 'Unavailable'],
+            ['ISP / Network', [u.isp, u.net].filter(Boolean).join(' • ') || 'Unknown'],
+            ['Screen', u.screen || 'Unknown'],
+            ['Timezone', u.tz || 'Unknown'],
+            ['Language', u.lang || 'Unknown'],
+            ['State / Region', `${u.state || 'lobby'} (${u.region || 'Global'})`],
+            ['Current Room', u.roomId || 'Not in a room']
+          ];
+          rows.forEach(([k, v]) => {
+            const cell = document.createElement('div');
+            const lbl = document.createElement('div');
+            lbl.style.cssText = 'color:var(--text-muted);font-size:10.5px;font-weight:600;text-transform:uppercase;';
+            lbl.textContent = k;
+            const val = document.createElement('div');
+            val.style.cssText = 'font-weight:600;word-break:break-word;margin-top:2px;';
+            val.textContent = v;
+            cell.appendChild(lbl);
+            cell.appendChild(val);
+            infoBox.appendChild(cell);
+          });
+          inspectMsgs.appendChild(infoBox);
+
+          const chatHeader = document.createElement('div');
+          chatHeader.style.cssText = 'font-size:11.5px;font-weight:700;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px;';
+          chatHeader.textContent = u.roomId ? `Live Chat Stream (${u.roomId})` : 'Live Chat Stream';
+          inspectMsgs.appendChild(chatHeader);
+
+          const chatFeed = document.createElement('div');
+          inspectMsgs.appendChild(chatFeed);
+
+          if (!u.roomId) {
+            chatFeed.innerHTML = '<div class="empty">User is not currently in an active chat room.</div>';
+          } else {
+            chatFeed.innerHTML = '<div class="empty">Loading live messages...</div>';
+            liveUserRoomRef = db.ref(`rooms/${u.roomId}/messages`);
+            liveUserRoomCb = (snap) => {
+              const msgs = snap.val() ? Object.values(snap.val()) : [];
+              msgs.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+              chatFeed.innerHTML = '';
+              if (!msgs.length) {
+                chatFeed.innerHTML = '<div class="empty">No messages in this room yet.</div>';
+                return;
+              }
+              msgs.slice(-40).forEach((m) => {
+                const row = document.createElement('div');
+                row.className = 'inspect-msg';
+                const snd = document.createElement('div');
+                snd.className = 'inspect-sender';
+                snd.textContent = `${m.from === u.uid ? '👤 ' + u.uid : (m.from || 'partner')} • ${m.ts ? new Date(m.ts).toLocaleTimeString() : ''}`;
+                if (m.from === u.uid) snd.style.color = '#16a34a';
+                const txt = document.createElement('div');
+                txt.textContent = m.deleted ? (m.vanished ? '[Message vanished]' : '[Message unsent]') : (m.text || `[${m.type || 'media'}]`);
+                row.appendChild(snd);
+                row.appendChild(txt);
+                chatFeed.appendChild(row);
+              });
+              inspectMsgs.scrollTop = inspectMsgs.scrollHeight;
+            };
+            liveUserRoomRef.on('value', liveUserRoomCb);
+          }
+
+          inspectModal.classList.remove('hidden');
+        }
+
         function openRoomInspector(roomId, roomData) {
+          stopLiveUserInspect();
           inspectingRoomId = roomId;
           inspectTitle.textContent = `Room: ${roomId}`;
           if (inspectEndBtn) inspectEndBtn.classList.remove('hidden');
