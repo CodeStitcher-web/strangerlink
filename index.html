@@ -3,8 +3,37 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>StrangerLink</title>
-  <meta name="description" content="StrangerLink — Instant anonymous 1-on-1 random text chat. Zero signup, zero history. Powered by CodeStitcher." />
+  <title>StrangerLink — Free Anonymous Stranger Chat, Voice &amp; Private Rooms (BD &amp; Global)</title>
+  <meta name="description" content="StrangerLink — Instant 1-on-1 anonymous random chat, 6-digit private group rooms, WebRTC voice calls, live whiteboard, and Word Chain in Bangladesh &amp; Global. Zero signup, zero history. Powered by CodeStitcher." />
+  <meta name="keywords" content="anonymous chat bangladesh, stranger chat bd, talk to strangers bangladesh, random chat bd, private chat room, strangerlink, codestitcher" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://strangerlink-bd.github.io/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="StrangerLink" />
+  <meta property="og:title" content="StrangerLink — Talk to a Random Stranger (BD &amp; Global)" />
+  <meta property="og:description" content="Instant anonymous 1-on-1 text chat, 6-digit private rooms, voice calls, live whiteboard &amp; games. No signup required." />
+  <meta property="og:url" content="https://strangerlink-bd.github.io/" />
+  <meta property="og:image" content="https://strangerlink-bd.github.io/strangerlink_official_dp.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="StrangerLink — Anonymous Stranger Chat (BD &amp; Global)" />
+  <meta name="twitter:description" content="Zero signup, zero history. Instant 1-on-1 chat, voice calls, private rooms &amp; Word Chain." />
+  <meta name="twitter:image" content="https://strangerlink-bd.github.io/strangerlink_official_dp.png" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "StrangerLink",
+    "url": "https://strangerlink-bd.github.io/",
+    "applicationCategory": "CommunicationApplication",
+    "operatingSystem": "Web, Android, Windows",
+    "description": "Instant anonymous 1-on-1 random chat, 6-digit private rooms, WebRTC voice calls, and games. Powered by CodeStitcher.",
+    "publisher": {
+      "@type": "Organization",
+      "name": "CodeStitcher",
+      "url": "https://codestitcher-web.github.io/"
+    }
+  }
+  </script>
   <meta name="theme-color" content="#FFFFFF" id="meta-theme-color" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
@@ -252,6 +281,16 @@
             </svg>
             <span>Friends</span>
             <span class="friends-count-badge hidden" id="friends-count">0</span>
+          </button>
+          <button type="button" class="btn-outline-pill" id="share-invite-btn" title="Invite friends to StrangerLink" style="display:inline-flex;align-items:center;gap:6px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="18" cy="5" r="3"></circle>
+              <circle cx="6" cy="12" r="3"></circle>
+              <circle cx="18" cy="19" r="3"></circle>
+              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+              <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+            </svg>
+            <span id="share-invite-label">Invite</span>
           </button>
         </div>
       </div>
@@ -626,5 +665,29 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="app.js?v=38"></script>
+  <script>
+    (function () {
+      const btn = document.getElementById('share-invite-btn');
+      const lbl = document.getElementById('share-invite-label');
+      if (!btn || !lbl) return;
+      btn.addEventListener('click', async () => {
+        const shareData = {
+          title: 'StrangerLink — Anonymous Chat (BD & Global)',
+          text: 'Chat anonymously 1-on-1, play Word Chain, draw on Whiteboard, or join a 6-digit private room on StrangerLink — zero signup!',
+          url: 'https://strangerlink-bd.github.io/'
+        };
+        if (navigator.share) {
+          try { await navigator.share(shareData); return; } catch (e) {}
+        }
+        try {
+          await navigator.clipboard.writeText(shareData.text + ' ' + shareData.url);
+          lbl.textContent = 'Copied!';
+          setTimeout(() => { lbl.textContent = 'Invite'; }, 2000);
+        } catch (e) {
+          prompt('Share this StrangerLink invite:', shareData.url);
+        }
+      });
+    })();
+  </script>
 </body>
 </html>
