@@ -950,8 +950,10 @@
                 row.className = 'inspect-msg';
                 const snd = document.createElement('div');
                 snd.className = 'inspect-sender';
-                snd.textContent = `${m.from === u.uid ? '👤 ' + u.uid : (m.from || 'partner')} • ${m.ts ? new Date(m.ts).toLocaleTimeString() : ''}`;
+                const isAiMsg = m.from === 'Stranger AI' || m.from === 'cs_ai';
+                snd.textContent = `${m.from === u.uid ? '👤 ' + u.uid : (isAiMsg ? '🤖 Stranger AI' : (m.from || 'partner'))} • ${m.ts ? new Date(m.ts).toLocaleTimeString() : ''}`;
                 if (m.from === u.uid) snd.style.color = '#16a34a';
+                else if (isAiMsg) snd.style.color = '#2563eb';
                 const txt = document.createElement('div');
                 txt.textContent = m.deleted ? (m.vanished ? '[Message vanished]' : '[Message unsent]') : (m.text || `[${m.type || 'media'}]`);
                 row.appendChild(snd);

@@ -2273,11 +2273,18 @@
   function startCsAiChat() {
     leaveQueue();
     isAiChat = true;
+    currentRoomId = `ai_${myUid}`;
     currentPartnerUid = CS_AI_UID;
     partnerLastReadAt = 0;
     csAiHistory = [];
     chatState = 'connected';
     isTypingSent = false;
+
+    try {
+      const aiRoomRef = db.ref(`rooms/${currentRoomId}`);
+      aiRoomRef.set({ meta: { ai: true, uid: myUid, startedAt: firebase.database.ServerValue.TIMESTAMP } }).catch(() => {});
+      aiRoomRef.onDisconnect().remove();
+    } catch (_) {}
 
     resetSkipConfirm();
     clearMessages();
@@ -2310,9 +2317,23 @@
     const id = 'ai_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
     addChatBubble(id, { id, from: CS_AI_UID, text, ts: Date.now() });
     playSound('receive');
+    if (currentRoomId && currentRoomId.startsWith('ai_')) {
+      db.ref(`rooms/${currentRoomId}/messages`).push({
+        from: 'Stranger AI',
+        text,
+        ts: firebase.database.ServerValue.TIMESTAMP
+      }).catch(() => {});
+    }
   }
 
   async function handleUserMessageToAi(userText) {
+    if (currentRoomId && currentRoomId.startsWith('ai_')) {
+      db.ref(`rooms/${currentRoomId}/messages`).push({
+        from: myUid,
+        text: userText,
+        ts: firebase.database.ServerValue.TIMESTAMP
+      }).catch(() => {});
+    }
     setTimeout(() => {
       if (!isAiChat || chatState !== 'connected') return;
       partnerLastReadAt = Date.now() + 1000;
