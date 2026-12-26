@@ -587,6 +587,21 @@
 
         <section class="section-card" style="margin-top:20px;">
           <div class="section-head">
+            <h2>Live Lobby Hero Customization</h2>
+            <span class="section-sub">Change homepage headline &amp; subtitle live</span>
+          </div>
+          <div class="ctrl-row" style="margin-bottom:10px;">
+            <input id="hero-title-input" class="text-input" type="text" placeholder="Hero Title (default: Talk to a random stranger.)" maxlength="80" />
+            <input id="hero-sub-input" class="text-input" type="text" placeholder="Hero Subtitle..." maxlength="180" />
+          </div>
+          <div class="ctrl-row">
+            <button id="hero-save-btn" class="btn-black" type="button">Update Homepage Text</button>
+            <button id="hero-reset-btn" class="btn-outline" type="button">Reset Default</button>
+          </div>
+        </section>
+
+        <section class="section-card" style="margin-top:20px;">
+          <div class="section-head">
             <h2>Live Event Feed</h2>
             <span class="section-sub">Session log</span>
           </div>
@@ -632,23 +647,81 @@
         <div class="controls-grid" style="margin-top:20px;">
           <section class="section-card" style="margin-bottom:0;">
             <div class="section-head">
-              <h2>AI Personality / System Prompt</h2>
-              <span class="section-sub">Custom behavior</span>
+              <h2>AI Personality &amp; Presets</h2>
+              <span class="section-sub">1-click presets or custom</span>
             </div>
-            <div class="ctrl-row">
+            <div class="ctrl-row" style="margin-bottom:10px;">
               <input id="ai-persona-input" class="text-input" type="text" placeholder="e.g. Be extra funny, talk about cricket & tech..." maxlength="300" />
               <button id="ai-persona-save-btn" class="btn-black" type="button">Save</button>
+            </div>
+            <div class="ctrl-row" id="ai-preset-row">
+              <button type="button" class="btn-xs" data-ai-preset="Speak like a fun, friendly Bangladeshi college student in natural Banglish.">Friendly BD</button>
+              <button type="button" class="btn-xs" data-ai-preset="Be witty, sarcastic, and playful with clever comebacks.">Witty &amp; Sarcastic</button>
+              <button type="button" class="btn-xs" data-ai-preset="Be a calm, empathetic late-night listener who asks thoughtful questions.">Late-Night Listener</button>
+              <button type="button" class="btn-xs" data-ai-preset="Act like a smart coding and study mentor who explains things clearly.">Study Mentor</button>
+              <button type="button" class="btn-xs danger" data-ai-preset="">Reset</button>
             </div>
           </section>
 
           <section class="section-card" style="margin-bottom:0;">
             <div class="section-head">
-              <h2>Live Feature Switches</h2>
-              <span class="section-sub">Emergency kill-switches</span>
+              <h2>AI Identity &amp; Feature Switches</h2>
+              <span class="section-sub">Live name &amp; kill-switches</span>
+            </div>
+            <div class="ctrl-row" style="margin-bottom:10px;">
+              <input id="ai-name-input" class="text-input" type="text" placeholder="AI Name (default: Stranger AI)" maxlength="32" />
+              <input id="ai-sub-input" class="text-input" type="text" placeholder="Subtitle (Made by CodeStitcher...)" maxlength="60" />
+              <button id="ai-identity-save-btn" class="btn-black" type="button">Save</button>
             </div>
             <div class="ctrl-row">
               <button id="feat-photos-btn" class="btn-outline" type="button">Photos: ON</button>
               <button id="feat-calls-btn" class="btn-outline" type="button">Voice Calls: ON</button>
+            </div>
+          </section>
+        </div>
+
+        <div class="controls-grid" style="margin-top:20px;">
+          <section class="section-card" style="margin-bottom:0;">
+            <div class="section-head">
+              <h2>AI Brain Tuning (Creativity &amp; Memory)</h2>
+              <span class="section-sub">Model parameters</span>
+            </div>
+            <div style="margin-bottom:10px;">
+              <div class="section-sub" style="margin-bottom:4px;">Creativity (Temperature): <strong id="ai-temp-val">0.9</strong></div>
+              <input id="ai-temp-range" type="range" min="0.2" max="1.3" step="0.1" value="0.9" style="width:100%;accent-color:var(--ink);" />
+            </div>
+            <div style="margin-bottom:10px;">
+              <div class="section-sub" style="margin-bottom:4px;">Memory Window: <strong id="ai-mem-val">12</strong> msgs</div>
+              <input id="ai-mem-range" type="range" min="4" max="24" step="2" value="12" style="width:100%;accent-color:var(--ink);" />
+            </div>
+            <button id="ai-brain-save-btn" class="btn-black" type="button">Save Brain Settings</button>
+          </section>
+
+          <section class="section-card" style="margin-bottom:0;">
+            <div class="section-head">
+              <h2>AI Language, Speed &amp; Reply Length</h2>
+              <span class="section-sub">Conversation style</span>
+            </div>
+            <div class="ctrl-row" style="margin-bottom:10px;">
+              <select id="ai-lang-select" class="text-input">
+                <option value="auto">Language: Auto-Match User</option>
+                <option value="banglish">Force Banglish</option>
+                <option value="bangla">Force Bangla Script</option>
+                <option value="english">Force English</option>
+              </select>
+              <select id="ai-speed-select" class="text-input">
+                <option value="350">Speed: Fast (0.35s)</option>
+                <option value="750" selected>Speed: Natural (0.75s)</option>
+                <option value="1600">Speed: Thoughtful (1.6s)</option>
+              </select>
+            </div>
+            <div class="ctrl-row">
+              <select id="ai-len-select" class="text-input">
+                <option value="120" selected>Reply Length: Short (1-2 lines)</option>
+                <option value="240">Reply Length: Medium (3-4 lines)</option>
+                <option value="450">Reply Length: Detailed</option>
+              </select>
+              <button id="ai-style-save-btn" class="btn-black" type="button">Save Style</button>
             </div>
           </section>
         </div>
@@ -2070,6 +2143,104 @@
             a.href = URL.createObjectURL(blob);
             a.download = `strangerlink-active-users-${new Date().toISOString().slice(0,10)}.csv`;
             a.click();
+          });
+        }
+
+        // AI Presets, Identity, Brain Tuning, Style & Hero Customization
+        document.querySelectorAll('[data-ai-preset]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const p = btn.dataset.aiPreset || '';
+            if (aiPersonaInput) aiPersonaInput.value = p;
+            db.ref('rooms/__config__/aiPersona').set(p || null)
+              .then(() => { logAudit('AI_PRESET', p || 'Reset Default'); addFeedEvent(`Applied AI preset: ${btn.textContent}`); });
+          });
+        });
+
+        const aiNameInput = document.getElementById('ai-name-input');
+        const aiSubInput = document.getElementById('ai-sub-input');
+        const aiIdentitySaveBtn = document.getElementById('ai-identity-save-btn');
+        db.ref('rooms/__config__/aiIdentity').on('value', (s) => {
+          const v = s.val() || {};
+          if (aiNameInput && v.name) aiNameInput.value = v.name;
+          if (aiSubInput && v.subtitle) aiSubInput.value = v.subtitle;
+        });
+        if (aiIdentitySaveBtn) {
+          aiIdentitySaveBtn.addEventListener('click', () => {
+            const name = (aiNameInput && aiNameInput.value.trim()) || '';
+            const subtitle = (aiSubInput && aiSubInput.value.trim()) || '';
+            db.ref('rooms/__config__/aiIdentity').set({ name, subtitle })
+              .then(() => { logAudit('AI_IDENTITY', name || 'Default'); addFeedEvent('Updated AI identity'); });
+          });
+        }
+
+        const aiTempRange = document.getElementById('ai-temp-range');
+        const aiTempVal = document.getElementById('ai-temp-val');
+        const aiMemRange = document.getElementById('ai-mem-range');
+        const aiMemVal = document.getElementById('ai-mem-val');
+        const aiBrainSaveBtn = document.getElementById('ai-brain-save-btn');
+        if (aiTempRange && aiTempVal) aiTempRange.addEventListener('input', () => { aiTempVal.textContent = aiTempRange.value; });
+        if (aiMemRange && aiMemVal) aiMemRange.addEventListener('input', () => { aiMemVal.textContent = aiMemRange.value; });
+        db.ref('rooms/__config__/aiBrain').on('value', (s) => {
+          const v = s.val() || {};
+          if (v.temp && aiTempRange && aiTempVal) { aiTempRange.value = v.temp; aiTempVal.textContent = v.temp; }
+          if (v.memory && aiMemRange && aiMemVal) { aiMemRange.value = v.memory; aiMemVal.textContent = v.memory; }
+        });
+        if (aiBrainSaveBtn) {
+          aiBrainSaveBtn.addEventListener('click', () => {
+            const temp = Number(aiTempRange.value) || 0.9;
+            const memory = Number(aiMemRange.value) || 12;
+            db.ref('rooms/__config__/aiBrain').set({ temp, memory })
+              .then(() => { logAudit('AI_BRAIN', `temp=${temp}, mem=${memory}`); addFeedEvent(`AI brain tuned (temp=${temp}, mem=${memory})`); });
+          });
+        }
+
+        const aiLangSelect = document.getElementById('ai-lang-select');
+        const aiSpeedSelect = document.getElementById('ai-speed-select');
+        const aiLenSelect = document.getElementById('ai-len-select');
+        const aiStyleSaveBtn = document.getElementById('ai-style-save-btn');
+        db.ref('rooms/__config__/aiStyle').on('value', (s) => {
+          const v = s.val() || {};
+          if (v.lang && aiLangSelect) aiLangSelect.value = v.lang;
+          if (v.speed && aiSpeedSelect) aiSpeedSelect.value = String(v.speed);
+          if (v.maxTokens && aiLenSelect) aiLenSelect.value = String(v.maxTokens);
+        });
+        if (aiStyleSaveBtn) {
+          aiStyleSaveBtn.addEventListener('click', () => {
+            const cfg = {
+              lang: aiLangSelect ? aiLangSelect.value : 'auto',
+              speed: aiSpeedSelect ? Number(aiSpeedSelect.value) : 750,
+              maxTokens: aiLenSelect ? Number(aiLenSelect.value) : 120
+            };
+            db.ref('rooms/__config__/aiStyle').set(cfg)
+              .then(() => { logAudit('AI_STYLE', `${cfg.lang}, ${cfg.speed}ms, ${cfg.maxTokens}t`); addFeedEvent('Updated AI style'); });
+          });
+        }
+
+        const heroTitleInput = document.getElementById('hero-title-input');
+        const heroSubInput = document.getElementById('hero-sub-input');
+        const heroSaveBtn = document.getElementById('hero-save-btn');
+        const heroResetBtn = document.getElementById('hero-reset-btn');
+        db.ref('rooms/__config__/siteHero').on('value', (s) => {
+          const v = s.val() || {};
+          if (heroTitleInput && v.title) heroTitleInput.value = v.title;
+          if (heroSubInput && v.sub) heroSubInput.value = v.sub;
+        });
+        if (heroSaveBtn) {
+          heroSaveBtn.addEventListener('click', () => {
+            const title = (heroTitleInput && heroTitleInput.value.trim()) || '';
+            const sub = (heroSubInput && heroSubInput.value.trim()) || '';
+            db.ref('rooms/__config__/siteHero').set({ title, sub })
+              .then(() => { logAudit('HERO_UPDATE', title || 'Custom'); addFeedEvent('Updated homepage hero text'); });
+          });
+        }
+        if (heroResetBtn) {
+          heroResetBtn.addEventListener('click', () => {
+            db.ref('rooms/__config__/siteHero').remove().then(() => {
+              if (heroTitleInput) heroTitleInput.value = '';
+              if (heroSubInput) heroSubInput.value = '';
+              logAudit('HERO_RESET', 'Default');
+              addFeedEvent('Reset homepage hero text');
+            });
           });
         }
       }

@@ -286,6 +286,13 @@
   let aiDelayMsConfig = 5000;
   let aiCustomGreeting = '';
   let aiCustomPersona = '';
+  let aiNameConfig = 'Stranger AI';
+  let aiSubConfig = 'Made by CodeStitcher • tap Next anytime';
+  let aiTempConfig = 0.9;
+  let aiMemoryConfig = 14;
+  let aiLangConfig = 'auto';
+  let aiSpeedConfig = 650;
+  let aiMaxTokensConfig = 150;
   let maxStrikesConfig = 5;
   let maxMsgLenConfig = 800;
   let featPhotosEnabled = true;
@@ -295,6 +302,29 @@
     db.ref('rooms/__config__/aiDelayMs').on('value', (s) => { const v = Number(s.val()); if (v >= 3000) aiDelayMsConfig = v; });
     db.ref('rooms/__config__/aiGreeting').on('value', (s) => { aiCustomGreeting = s.val() ? String(s.val()) : ''; });
     db.ref('rooms/__config__/aiPersona').on('value', (s) => { aiCustomPersona = s.val() ? String(s.val()) : ''; });
+    db.ref('rooms/__config__/aiIdentity').on('value', (s) => {
+      const v = s.val() || {};
+      aiNameConfig = v.name ? String(v.name) : 'Stranger AI';
+      aiSubConfig = v.subtitle ? String(v.subtitle) : 'Made by CodeStitcher • tap Next anytime';
+    });
+    db.ref('rooms/__config__/aiBrain').on('value', (s) => {
+      const v = s.val() || {};
+      if (v.temp) aiTempConfig = Number(v.temp);
+      if (v.memory) aiMemoryConfig = Number(v.memory);
+    });
+    db.ref('rooms/__config__/aiStyle').on('value', (s) => {
+      const v = s.val() || {};
+      aiLangConfig = v.lang || 'auto';
+      if (v.speed) aiSpeedConfig = Number(v.speed);
+      if (v.maxTokens) aiMaxTokensConfig = Number(v.maxTokens);
+    });
+    db.ref('rooms/__config__/siteHero').on('value', (s) => {
+      const v = s.val() || {};
+      const tEl = document.querySelector('.hero-title');
+      const sEl = document.querySelector('.hero-sub');
+      if (tEl) tEl.textContent = v.title || 'Talk to a random stranger.';
+      if (sEl) sEl.textContent = v.sub || 'Instant 1-on-1 anonymous text conversations. No accounts, no history saved — messages disappear the moment either person leaves.';
+    });
     db.ref('rooms/__config__/maxStrikes').on('value', (s) => { const v = Number(s.val()); if (v >= 2) maxStrikesConfig = v; });
     db.ref('rooms/__config__/maxMsgLen').on('value', (s) => { const v = Number(s.val()); if (v >= 200) maxMsgLenConfig = v; });
     db.ref('rooms/__config__/features').on('value', (s) => {
@@ -2269,11 +2299,16 @@
 
   async function askGeminiCsAi(userText) {
     csAiHistory.push({ role: 'user', parts: [{ text: userText }] });
-    if (csAiHistory.length > 14) csAiHistory = csAiHistory.slice(-14);
+    if (csAiHistory.length > aiMemoryConfig) csAiHistory = csAiHistory.slice(-aiMemoryConfig);
 
     if (!CS_AI_PROXY_URL) {
       return "Stranger AI proxy ekhono connect kora hoyni!";
     }
+
+    const langRule = aiLangConfig === 'banglish' ? ' Always reply in natural Banglish.'
+      : aiLangConfig === 'bangla' ? ' Always reply in Bengali script.'
+      : aiLangConfig === 'english' ? ' Always reply in English.' : '';
+    const sysPrompt = `${CS_AI_SYSTEM}${aiCustomPersona ? ' Additional behavior: ' + aiCustomPersona : ''}${langRule}`;
 
     try {
       const controller = new AbortController();
@@ -2283,7 +2318,8 @@
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: aiCustomPersona ? `${CS_AI_SYSTEM} Additional behavior: ${aiCustomPersona}` : CS_AI_SYSTEM }] },
+          systemInstruction: { parts: [{ text: sysPrompt }] },
+          generationConfig: { temperature: aiTempConfig, maxOutputTokens: aiMaxTokensConfig },
           contents: csAiHistory
         })
       });
@@ -2332,7 +2368,7 @@
     setComposerEnabled(true);
     startChatTimer();
 
-    setStatus('connected', 'Stranger AI', 'Made by CodeStitcher • tap Next anytime');
+    setStatus('connected', aiNameConfig, aiSubConfig);
     sendHeartbeat();
     addSystemMessage('Connected with Stranger AI (powered by CodeStitcher). Tap any message to reply or react.');
     playSound('match');
@@ -2385,7 +2421,7 @@
 
     const startedAt = Date.now();
     const reply = await askGeminiCsAi(userText);
-    const waitMore = Math.max(0, 650 - (Date.now() - startedAt));
+    const waitMore = Math.max(0, aiSpeedConfig - (Date.now() - startedAt));
 
     clearTimeout(aiReplyTimer);
     aiReplyTimer = setTimeout(() => {
