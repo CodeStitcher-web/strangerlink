@@ -2388,3 +2388,87 @@ body.in-chat-mode .chat-messages {
     padding: 8px 8px 10px;
   }
 }
+
+/* ==================== UI UPGRADES: SPRING ANIMATIONS, GROUPED BUBBLES & RADAR ==================== */
+@keyframes msgPopIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes modalSpringIn {
+  from { opacity: 0; transform: scale(0.95) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.msg-row {
+  animation: msgPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 0.16s ease;
+}
+
+.modal-card {
+  animation: modalSpringIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.msg-row.msg-grouped {
+  margin-top: -6px;
+}
+
+.msg-row.me.msg-grouped .msg-bubble {
+  border-top-right-radius: 8px;
+}
+
+.msg-row.stranger.msg-grouped .msg-bubble {
+  border-top-left-radius: 8px;
+}
+
+.scroll-bottom-btn.has-unread {
+  width: auto !important;
+  padding: 0 14px;
+  font-size: 12px;
+  font-weight: 700;
+  gap: 5px;
+}
+
+.searching-radar {
+  margin: 24px auto 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 18px;
+  text-align: center;
+}
+
+.radar-wrap {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+}
+
+.radar-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  opacity: 0;
+  animation: radarPulse 2s cubic-bezier(0.2, 0.8, 0.4, 1) infinite;
+}
+
+.radar-ring.r2 {
+  animation-delay: 0.7s;
+}
+
+.radar-core {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 4px var(--surface-muted);
+}
+
+@keyframes radarPulse {
+  0% { transform: scale(0.35); opacity: 0.75; }
+  100% { transform: scale(1.35); opacity: 0; }
+}

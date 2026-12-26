@@ -1588,8 +1588,12 @@
     if (force || isNearBottom()) {
       chatMessages.scrollTop = chatMessages.scrollHeight;
       scrollBottomBtn.classList.add('hidden');
+      scrollBottomBtn.classList.remove('has-unread');
+      scrollBottomBtn.textContent = '↓';
     } else {
       scrollBottomBtn.classList.remove('hidden');
+      scrollBottomBtn.classList.add('has-unread');
+      scrollBottomBtn.textContent = '↓ New message';
     }
   }
 
@@ -1989,8 +1993,42 @@
     const sender = isMe ? 'me' : 'stranger';
 
     const row = document.createElement('div');
-    row.className = `msg-row ${sender}`;
+    const prevEl = chatMessages.lastElementChild;
+    const isGrouped = prevEl && prevEl.classList && prevEl.classList.contains('msg-row') && prevEl.classList.contains(sender);
+    row.className = `msg-row ${sender}${isGrouped ? ' msg-grouped' : ''}`;
     row.dataset.msgId = msgId;
+
+    // Swipe-to-Reply mobile gesture
+    let swipeStartX = 0, swipeStartY = 0, swipeDx = 0, swiping = false;
+    row.addEventListener('touchstart', (e) => {
+      if (chatState !== 'connected' || !e.touches || !e.touches[0]) return;
+      swipeStartX = e.touches[0].clientX;
+      swipeStartY = e.touches[0].clientY;
+      swipeDx = 0;
+      swiping = true;
+    }, { passive: true });
+    row.addEventListener('touchmove', (e) => {
+      if (!swiping || !e.touches || !e.touches[0]) return;
+      const dx = e.touches[0].clientX - swipeStartX;
+      const dy = Math.abs(e.touches[0].clientY - swipeStartY);
+      if (dy > 24) { swiping = false; row.style.transform = ''; return; }
+      if (dx > 8) {
+        swipeDx = Math.min(58, dx);
+        row.style.transform = `translateX(${swipeDx}px)`;
+      }
+    }, { passive: true });
+    row.addEventListener('touchend', () => {
+      if (swiping && swipeDx >= 44 && chatState === 'connected') {
+        const latest = msgElements.get(msgId);
+        if (!latest || !latest.data.deleted) {
+          haptic(15);
+          setReplyMode(latest ? latest.data : msgData);
+        }
+      }
+      swiping = false;
+      swipeDx = 0;
+      row.style.transform = '';
+    });
 
     const wrap = document.createElement('div');
     wrap.className = 'msg-bubble-wrap';
@@ -2800,6 +2838,11 @@
     const regionLabel = selectedRegion === 'BD' ? 'Only Bangladesh' : 'Global';
     setStatus('searching', 'Looking for a stranger...', `Region: ${regionLabel}`);
     sendHeartbeat();
+    const radar = document.createElement('div');
+    radar.className = 'searching-radar';
+    radar.id = 'searching-radar';
+    radar.innerHTML = `<div class="radar-wrap"><div class="radar-ring"></div><div class="radar-ring r2"></div><div class="radar-core"></div></div><div style="font-size:13px;font-weight:600;color:var(--text-muted);">Scanning ${regionLabel} queue...</div>`;
+    chatMessages.appendChild(radar);
     addSystemMessage(
       interests.length > 0
         ? `Searching for someone interested in ${interests.join(', ')}...`
