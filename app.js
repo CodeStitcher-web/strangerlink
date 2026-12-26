@@ -1364,6 +1364,7 @@
     lobbyView.classList.remove('hidden');
     chatView.classList.add('hidden');
     csFooter.classList.remove('hidden');
+    document.body.classList.remove('in-chat-mode');
     typingIndicator.classList.add('hidden');
   }
 
@@ -1380,6 +1381,7 @@
     lobbyView.classList.add('hidden');
     chatView.classList.remove('hidden');
     csFooter.classList.add('hidden');
+    document.body.classList.add('in-chat-mode');
   }
 
   window.addEventListener('popstate', () => {
