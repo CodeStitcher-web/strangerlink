@@ -990,6 +990,15 @@
       return;
     }
 
+    if (invite.type === 'reconnect') {
+      myInviteRef.remove();
+      pendingDirectInvite = invite;
+      directInviteDesc.textContent = 'Your previous stranger wants to reconnect with you!';
+      directInviteModal.classList.remove('hidden');
+      playSound('notif');
+      return;
+    }
+
     if (invite.type === 'friend_chat') {
       myInviteRef.remove();
       const friend = getFriendById(invite.from);
@@ -4847,8 +4856,27 @@
           showToast('Reconnect is a StrangerLink Pro feature (3 referrals = Free!)');
           return;
         }
-        sendDirectChatInvite(partnerUid);
-        showToast('Reconnect invite sent!');
+        if (!isUserOnline(partnerUid)) {
+          showToast('Previous stranger is offline now.');
+          return;
+        }
+        const newRoomId = `rec_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+        db.ref(`rooms/${newRoomId}/meta`).set({
+          users: { [myUid]: true, [partnerUid]: true },
+          createdAt: firebase.database.ServerValue.TIMESTAMP,
+          region: selectedRegion
+        }).then(() => {
+          return db.ref(`invites/${partnerUid}`).set({
+            type: 'reconnect',
+            from: myUid,
+            roomId: newRoomId,
+            region: selectedRegion,
+            ts: firebase.database.ServerValue.TIMESTAMP
+          });
+        }).then(() => {
+          joinRoom(newRoomId, partnerUid, selectedRegion, []);
+          showToast('Reconnect invite sent!');
+        }).catch(() => showToast('Could not send reconnect invite'));
       });
 
       card.appendChild(lbl);
