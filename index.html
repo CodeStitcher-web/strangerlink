@@ -156,6 +156,12 @@
           <line x1="17" y1="9" x2="23" y2="15"></line>
         </svg>
       </button>
+      <button type="button" class="icon-btn" id="settings-toggle" aria-label="Chat preferences" title="Chat Preferences">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
     </div>
   </header>
 
@@ -268,34 +274,6 @@
             <button type="button" class="quick-chip" data-tag="cricket">Cricket</button>
           </div>
         </div>
-
-        <!-- Accent Color & Mechanical Sound -->
-        <div class="field-group">
-          <div class="accent-row-header">
-            <label class="field-label">Chat Accent</label>
-            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-              <label class="mech-toggle">
-                <input type="checkbox" id="mech-sound-toggle" />
-                <span>Key clicks</span>
-              </label>
-              <label class="mech-toggle">
-                <input type="checkbox" id="notif-toggle" checked />
-                <span>Alerts</span>
-              </label>
-              <label class="mech-toggle">
-                <input type="checkbox" id="notif-privacy-toggle" />
-                <span>Hide preview</span>
-              </label>
-            </div>
-          </div>
-          <div class="accent-swatches" id="accent-swatches">
-            <button type="button" class="swatch-btn active" data-accent="classic" style="background:#000000" title="Classic Black"></button>
-            <button type="button" class="swatch-btn" data-accent="blue" style="background:#2563EB" title="Ocean Blue"></button>
-            <button type="button" class="swatch-btn" data-accent="emerald" style="background:#059669" title="Emerald"></button>
-            <button type="button" class="swatch-btn" data-accent="sunset" style="background:#EA580C" title="Sunset"></button>
-            <button type="button" class="swatch-btn" data-accent="violet" style="background:#7C3AED" title="Violet"></button>
-          </div>
-        </div>
       </div>
 
       <!-- Minimal Feature Strip -->
@@ -341,7 +319,7 @@
                 </svg>
               </button>
               <div class="topbar-menu hidden" id="chat-menu">
-                <button type="button" class="topbar-menu-item hidden" id="save-chat-btn">Save chat (.txt)</button>
+                <button type="button" class="topbar-menu-item hidden" id="save-chat-btn" title="Downloads locally to your device only — never saved on any server.">Save chat (.txt) <small style="opacity:0.65;">• local only</small></button>
                 <button type="button" class="topbar-menu-item danger hidden" id="report-btn">Report &amp; Block</button>
               </div>
             </div>
@@ -516,6 +494,8 @@
     <div>&copy; 2026 <strong>StrangerLink</strong>. Anonymous &amp; ephemeral.</div>
     <div class="cs-footer-links">
       <button type="button" class="footer-link-btn" id="safety-btn">Safety Rules</button>
+      <button type="button" class="footer-link-btn" id="privacy-btn">Privacy &amp; Terms</button>
+      <button type="button" class="footer-link-btn" id="feedback-btn">Feedback</button>
     </div>
   </footer>
 
@@ -679,7 +659,93 @@
   <!-- Firebase Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <!-- ==================== PREFERENCES / SETTINGS MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-card">
+      <h2 id="settings-title" class="modal-title">Chat Preferences</h2>
+      <div class="field-group" style="margin-top:12px;">
+        <label class="field-label">Chat Accent</label>
+        <div class="accent-swatches" id="accent-swatches">
+          <button type="button" class="swatch-btn active" data-accent="classic" style="background:#000000" title="Classic Black"></button>
+          <button type="button" class="swatch-btn" data-accent="blue" style="background:#2563EB" title="Ocean Blue"></button>
+          <button type="button" class="swatch-btn" data-accent="emerald" style="background:#059669" title="Emerald"></button>
+          <button type="button" class="swatch-btn" data-accent="sunset" style="background:#EA580C" title="Sunset"></button>
+          <button type="button" class="swatch-btn" data-accent="violet" style="background:#7C3AED" title="Violet"></button>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;margin:14px 0 18px;">
+        <label class="mech-toggle"><input type="checkbox" id="mech-sound-toggle" /><span>Key clicks sound</span></label>
+        <label class="mech-toggle"><input type="checkbox" id="notif-toggle" checked /><span>Message &amp; match alerts</span></label>
+        <label class="mech-toggle"><input type="checkbox" id="notif-privacy-toggle" /><span>Hide message preview in notifications</span></label>
+      </div>
+      <button type="button" class="btn-black-pill modal-close-btn" id="settings-close-btn">Done</button>
+    </div>
+  </div>
+
+  <!-- ==================== PRIVACY & TERMS MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="privacy-modal" role="dialog" aria-modal="true" aria-labelledby="privacy-title">
+    <div class="modal-card">
+      <h2 id="privacy-title" class="modal-title">Privacy &amp; Terms</h2>
+      <ul class="safety-list">
+        <li><strong>Zero Accounts:</strong> No email, phone number, or signup required.</li>
+        <li><strong>Ephemeral Chats:</strong> Random 1-on-1 chats are cleared when either person leaves.</li>
+        <li><strong>Local Export Only:</strong> Using <em>Save chat (.txt)</em> downloads a file strictly to your own device — never stored on our servers.</li>
+        <li><strong>Photo Safety:</strong> Incoming photos are blurred by default until you tap to reveal.</li>
+        <li><strong>Moderation:</strong> Automated profanity/link filters &amp; user reports help keep the community safe (18+ only).</li>
+      </ul>
+      <button type="button" class="btn-black-pill modal-close-btn" id="privacy-close-btn">Close</button>
+    </div>
+  </div>
+
+  <!-- ==================== FEEDBACK MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="feedback-modal" role="dialog" aria-modal="true" aria-labelledby="feedback-title">
+    <div class="modal-card">
+      <h2 id="feedback-title" class="modal-title">Send Feedback</h2>
+      <p class="modal-desc" style="margin-bottom:10px;">Report a bug or suggest an improvement to the CodeStitcher team.</p>
+      <textarea id="feedback-text" class="room-code-input" rows="4" maxlength="400" placeholder="Write your feedback here..." style="width:100%;resize:vertical;padding:10px 12px;margin-bottom:12px;"></textarea>
+      <div class="modal-actions">
+        <button type="button" class="btn-outline-pill" id="feedback-cancel-btn">Cancel</button>
+        <button type="button" class="btn-black-pill" id="feedback-submit-btn">Send</button>
+      </div>
+    </div>
+  </div>
+
   <script src="app.js?v=47"></script>
+  <script>
+    (function () {
+      const bindModal = (openId, modalId, closeId) => {
+        const openBtn = document.getElementById(openId);
+        const modal = document.getElementById(modalId);
+        const closeBtn = document.getElementById(closeId);
+        if (!openBtn || !modal) return;
+        openBtn.addEventListener('click', () => modal.classList.remove('hidden'));
+        if (closeBtn) closeBtn.addEventListener('click', () => modal.classList.add('hidden'));
+        modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.add('hidden'); });
+      };
+      bindModal('settings-toggle', 'settings-modal', 'settings-close-btn');
+      bindModal('privacy-btn', 'privacy-modal', 'privacy-close-btn');
+      bindModal('feedback-btn', 'feedback-modal', 'feedback-cancel-btn');
+
+      const fbSubmit = document.getElementById('feedback-submit-btn');
+      const fbText = document.getElementById('feedback-text');
+      const fbModal = document.getElementById('feedback-modal');
+      if (fbSubmit && fbText && fbModal) {
+        fbSubmit.addEventListener('click', () => {
+          const msg = fbText.value.trim();
+          if (!msg) return;
+          if (window.firebase && firebase.database) {
+            firebase.database().ref('rooms/__feedback__').push({
+              text: msg,
+              ts: firebase.database.ServerValue.TIMESTAMP
+            }).catch(() => {});
+          }
+          fbText.value = '';
+          fbModal.classList.add('hidden');
+          alert('Thank you for your feedback!');
+        });
+      }
+    })();
+  </script>
   <script>
     (function () {
       const btn = document.getElementById('share-invite-btn');
