@@ -499,6 +499,14 @@
             <div id="os-analytics-list" class="user-list" style="grid-template-columns:1fr;"></div>
           </section>
         </div>
+
+        <section class="section-card" style="margin-top:20px;">
+          <div class="section-head">
+            <h2>Network, Language &amp; PWA Split</h2>
+            <span class="section-sub">Connection &amp; install stats</span>
+          </div>
+          <div id="net-analytics-list" class="user-list"></div>
+        </section>
       </div>
 
       <!-- TAB 3: MODERATION & AUDIT -->
@@ -532,6 +540,14 @@
             <div id="badwords-list" class="word-chips"></div>
           </section>
         </div>
+
+        <section class="section-card" style="margin-bottom:20px;">
+          <div class="section-head">
+            <h2>Active Moderation Strikes</h2>
+            <span class="section-sub" id="strikes-count">0 flagged users</span>
+          </div>
+          <div id="strikes-list" class="user-list"></div>
+        </section>
 
         <section class="section-card">
           <div class="section-head">
@@ -612,6 +628,30 @@
             </div>
           </section>
         </div>
+
+        <div class="controls-grid" style="margin-top:20px;">
+          <section class="section-card" style="margin-bottom:0;">
+            <div class="section-head">
+              <h2>AI Personality / System Prompt</h2>
+              <span class="section-sub">Custom behavior</span>
+            </div>
+            <div class="ctrl-row">
+              <input id="ai-persona-input" class="text-input" type="text" placeholder="e.g. Be extra funny, talk about cricket & tech..." maxlength="300" />
+              <button id="ai-persona-save-btn" class="btn-black" type="button">Save</button>
+            </div>
+          </section>
+
+          <section class="section-card" style="margin-bottom:0;">
+            <div class="section-head">
+              <h2>Live Feature Switches</h2>
+              <span class="section-sub">Emergency kill-switches</span>
+            </div>
+            <div class="ctrl-row">
+              <button id="feat-photos-btn" class="btn-outline" type="button">Photos: ON</button>
+              <button id="feat-calls-btn" class="btn-outline" type="button">Voice Calls: ON</button>
+            </div>
+          </section>
+        </div>
       </div>
 
       <!-- TAB 6: TOOLS & SECURITY -->
@@ -651,10 +691,27 @@
 
         <section class="section-card" style="margin-top:20px;">
           <div class="section-head">
-            <h2>Bulk Maintenance Operations</h2>
-            <span class="section-sub">Clean old database nodes</span>
+            <h2>Security Thresholds &amp; CSV Export</h2>
+            <span class="section-sub">Auto-ban &amp; spam limits</span>
+          </div>
+          <div class="controls-grid" style="margin-bottom:14px;">
+            <div>
+              <div class="section-sub" style="margin-bottom:6px;">Auto-Ban Strike Limit: <strong id="strike-limit-val">5</strong></div>
+              <div class="ctrl-row">
+                <input id="strike-limit-range" type="range" min="2" max="10" value="5" style="flex:1;accent-color:var(--ink);" />
+                <button id="strike-limit-save" class="btn-outline" type="button">Save</button>
+              </div>
+            </div>
+            <div>
+              <div class="section-sub" style="margin-bottom:6px;">Max Message Length: <strong id="maxlen-val">800</strong></div>
+              <div class="ctrl-row">
+                <input id="maxlen-range" type="range" min="200" max="2000" step="100" value="800" style="flex:1;accent-color:var(--ink);" />
+                <button id="maxlen-save" class="btn-outline" type="button">Save</button>
+              </div>
+            </div>
           </div>
           <div class="ctrl-row">
+            <button id="export-users-csv-btn" class="btn-black" type="button">Export Active Users CSV</button>
             <button id="purge-ended-btn" class="btn-outline" type="button">Purge Ended Rooms</button>
             <button id="clear-reports-btn" class="btn-outline" type="button">Clear All Reports</button>
             <button id="clear-audit-btn" class="btn-outline" type="button">Clear Audit Log</button>
@@ -1856,6 +1913,163 @@
             if (!confirm('Reset Total Visits & Unique Visitors to 0?')) return;
             db.ref('rooms/__stats__').set({ totalVisits: 0, uniqueVisitors: 0 })
               .then(() => logAudit('RESET_VISITS', 'Counters reset to 0'));
+          });
+        }
+
+        // Network, Language & PWA Analytics
+        const netAnalyticsEl = document.getElementById('net-analytics-list');
+        function renderNetAnalytics() {
+          if (!presenceSnap || !netAnalyticsEl) return;
+          const now = Date.now();
+          let pwaCnt = 0, webCnt = 0;
+          const nets = {}, langs = {};
+          presenceSnap.forEach((c) => {
+            const v = c.val() || {};
+            if (!v.ts || (now - v.ts) >= PRESENCE_TTL_MS) return;
+            if (v.pwa) pwaCnt++; else webCnt++;
+            const n = [v.isp, v.net].filter(Boolean).join(' • ') || 'Unknown Network';
+            const l = v.lang || 'unknown';
+            nets[n] = (nets[n] || 0) + 1;
+            langs[l] = (langs[l] || 0) + 1;
+          });
+          netAnalyticsEl.innerHTML = '';
+          const addRow = (title, badge) => {
+            const row = document.createElement('div');
+            row.className = 'user-item';
+            row.innerHTML = `<div class="user-id" style="font-family:var(--font);">${title.replace(/</g, '&lt;')}</div><span class="badge b-green">${badge}</span>`;
+            netAnalyticsEl.appendChild(row);
+          };
+          addRow('Installed PWA App vs Browser', `${pwaCnt} PWA • ${webCnt} Web`);
+          Object.entries(nets).sort((a,b) => b[1]-a[1]).slice(0, 6).forEach(([k, cnt]) => addRow(`ISP/Net: ${k}`, `${cnt} active`));
+          Object.entries(langs).sort((a,b) => b[1]-a[1]).slice(0, 4).forEach(([k, cnt]) => addRow(`Language: ${k}`, `${cnt} active`));
+        }
+        db.ref('presence').on('value', renderNetAnalytics);
+
+        // Active Strikes Leaderboard
+        const strikesListEl = document.getElementById('strikes-list');
+        const strikesCountEl = document.getElementById('strikes-count');
+        db.ref('rooms/__strikes__').on('value', (s) => {
+          if (!strikesListEl) return;
+          const map = s.val() || {};
+          const entries = Object.entries(map).filter(([, v]) => v && v.count > 0).sort((a, b) => (b[1].count || 0) - (a[1].count || 0));
+          if (strikesCountEl) strikesCountEl.textContent = `${entries.length} flagged users`;
+          strikesListEl.innerHTML = '';
+          if (!entries.length) {
+            strikesListEl.innerHTML = '<div class="empty">No active moderation strikes.</div>';
+            return;
+          }
+          entries.forEach(([uid, v]) => {
+            const row = document.createElement('div');
+            row.className = 'user-item';
+            const left = document.createElement('div');
+            left.innerHTML = `<div class="user-id">${uid.replace(/</g, '&lt;')}</div><div class="user-meta">Strikes: ${v.count} • Last: ${(v.lastReason || 'Moderation').replace(/</g, '&lt;')}</div>`;
+            const right = document.createElement('div');
+            right.className = 'item-actions';
+            const clr = document.createElement('button');
+            clr.type = 'button'; clr.className = 'btn-xs'; clr.textContent = 'Clear';
+            clr.addEventListener('click', () => {
+              db.ref(`rooms/__strikes__/${uid}`).remove().then(() => logAudit('CLEAR_STRIKE', uid));
+            });
+            const ban = document.createElement('button');
+            ban.type = 'button'; ban.className = 'btn-xs danger'; ban.textContent = 'Ban';
+            ban.addEventListener('click', () => blockUser(uid, `Banned (${v.count} strikes: ${v.lastReason || ''})`));
+            right.appendChild(clr); right.appendChild(ban);
+            row.appendChild(left); row.appendChild(right);
+            strikesListEl.appendChild(row);
+          });
+        });
+
+        // AI Persona & Live Feature Kill-Switches
+        const aiPersonaInput = document.getElementById('ai-persona-input');
+        const aiPersonaSaveBtn = document.getElementById('ai-persona-save-btn');
+        const featPhotosBtn = document.getElementById('feat-photos-btn');
+        const featCallsBtn = document.getElementById('feat-calls-btn');
+        let featPhotosOn = true, featCallsOn = true;
+
+        db.ref('rooms/__config__/aiPersona').on('value', (s) => {
+          if (aiPersonaInput && s.val()) aiPersonaInput.value = s.val();
+        });
+        if (aiPersonaSaveBtn && aiPersonaInput) {
+          aiPersonaSaveBtn.addEventListener('click', () => {
+            const p = aiPersonaInput.value.trim();
+            db.ref('rooms/__config__/aiPersona').set(p || null)
+              .then(() => { logAudit('AI_PERSONA', p || 'Default'); addFeedEvent('Updated AI persona'); });
+          });
+        }
+        db.ref('rooms/__config__/features').on('value', (s) => {
+          const f = s.val() || {};
+          featPhotosOn = f.photos !== false;
+          featCallsOn = f.calls !== false;
+          if (featPhotosBtn) featPhotosBtn.textContent = `Photos: ${featPhotosOn ? 'ON' : 'OFF'}`;
+          if (featCallsBtn) featCallsBtn.textContent = `Voice Calls: ${featCallsOn ? 'ON' : 'OFF'}`;
+        });
+        if (featPhotosBtn) {
+          featPhotosBtn.addEventListener('click', () => {
+            db.ref('rooms/__config__/features/photos').set(!featPhotosOn)
+              .then(() => logAudit('FEATURE_PHOTOS', !featPhotosOn ? 'ON' : 'OFF'));
+          });
+        }
+        if (featCallsBtn) {
+          featCallsBtn.addEventListener('click', () => {
+            db.ref('rooms/__config__/features/calls').set(!featCallsOn)
+              .then(() => logAudit('FEATURE_CALLS', !featCallsOn ? 'ON' : 'OFF'));
+          });
+        }
+
+        // Security Thresholds & Active Users CSV Export
+        const strikeLimitRange = document.getElementById('strike-limit-range');
+        const strikeLimitVal = document.getElementById('strike-limit-val');
+        const strikeLimitSave = document.getElementById('strike-limit-save');
+        const maxlenRange = document.getElementById('maxlen-range');
+        const maxlenVal = document.getElementById('maxlen-val');
+        const maxlenSave = document.getElementById('maxlen-save');
+        const exportCsvBtn = document.getElementById('export-users-csv-btn');
+
+        if (strikeLimitRange && strikeLimitVal) {
+          strikeLimitRange.addEventListener('input', () => { strikeLimitVal.textContent = strikeLimitRange.value; });
+        }
+        db.ref('rooms/__config__/maxStrikes').on('value', (s) => {
+          const v = Number(s.val()) || 5;
+          if (strikeLimitRange) strikeLimitRange.value = v;
+          if (strikeLimitVal) strikeLimitVal.textContent = v;
+        });
+        if (strikeLimitSave && strikeLimitRange) {
+          strikeLimitSave.addEventListener('click', () => {
+            db.ref('rooms/__config__/maxStrikes').set(Number(strikeLimitRange.value))
+              .then(() => logAudit('MAX_STRIKES', strikeLimitRange.value));
+          });
+        }
+
+        if (maxlenRange && maxlenVal) {
+          maxlenRange.addEventListener('input', () => { maxlenVal.textContent = maxlenRange.value; });
+        }
+        db.ref('rooms/__config__/maxMsgLen').on('value', (s) => {
+          const v = Number(s.val()) || 800;
+          if (maxlenRange) maxlenRange.value = v;
+          if (maxlenVal) maxlenVal.textContent = v;
+        });
+        if (maxlenSave && maxlenRange) {
+          maxlenSave.addEventListener('click', () => {
+            db.ref('rooms/__config__/maxMsgLen').set(Number(maxlenRange.value))
+              .then(() => logAudit('MAX_MSG_LEN', maxlenRange.value));
+          });
+        }
+
+        if (exportCsvBtn) {
+          exportCsvBtn.addEventListener('click', () => {
+            if (!presenceSnap) return;
+            const now = Date.now();
+            const rows = [['UID', 'State', 'Region', 'OS', 'Browser', 'Device', 'Location', 'ISP', 'Network', 'RoomID']];
+            presenceSnap.forEach((c) => {
+              const v = c.val() || {};
+              if (!v.ts || (now - v.ts) >= PRESENCE_TTL_MS) return;
+              rows.push([c.key, v.state||'', v.region||'', v.os||'', v.browser||'', v.device||'', `"${(v.location||'').replace(/"/g,'""')}"`, `"${(v.isp||'').replace(/"/g,'""')}"`, v.net||'', v.roomId||'']);
+            });
+            const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `strangerlink-active-users-${new Date().toISOString().slice(0,10)}.csv`;
+            a.click();
           });
         }
       }

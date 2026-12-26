@@ -285,10 +285,27 @@
   let aiEnabledConfig = true;
   let aiDelayMsConfig = 5000;
   let aiCustomGreeting = '';
+  let aiCustomPersona = '';
+  let maxStrikesConfig = 5;
+  let maxMsgLenConfig = 800;
+  let featPhotosEnabled = true;
+  let featCallsEnabled = true;
   if (typeof db !== 'undefined') {
     db.ref('rooms/__config__/aiEnabled').on('value', (s) => { aiEnabledConfig = s.val() !== false; });
     db.ref('rooms/__config__/aiDelayMs').on('value', (s) => { const v = Number(s.val()); if (v >= 3000) aiDelayMsConfig = v; });
     db.ref('rooms/__config__/aiGreeting').on('value', (s) => { aiCustomGreeting = s.val() ? String(s.val()) : ''; });
+    db.ref('rooms/__config__/aiPersona').on('value', (s) => { aiCustomPersona = s.val() ? String(s.val()) : ''; });
+    db.ref('rooms/__config__/maxStrikes').on('value', (s) => { const v = Number(s.val()); if (v >= 2) maxStrikesConfig = v; });
+    db.ref('rooms/__config__/maxMsgLen').on('value', (s) => { const v = Number(s.val()); if (v >= 200) maxMsgLenConfig = v; });
+    db.ref('rooms/__config__/features').on('value', (s) => {
+      const f = s.val() || {};
+      featPhotosEnabled = f.photos !== false;
+      featCallsEnabled = f.calls !== false;
+      const pBtn = document.getElementById('tool-photo-btn');
+      const cBtn = document.getElementById('tool-voice-call-btn');
+      if (pBtn) pBtn.classList.toggle('hidden', !featPhotosEnabled);
+      if (cBtn) cBtn.classList.toggle('hidden', !featCallsEnabled);
+    });
   }
   const AI_COUNTDOWN_SECS = 10;
   // Cloudflare Worker proxy URL (keeps your Gemini key 100% secret!)
@@ -364,7 +381,7 @@
         lastReason: reasonStr,
         lastAt: firebase.database.ServerValue.TIMESTAMP
       }).catch(() => {});
-      if (myStrikes >= 5) {
+      if (myStrikes >= maxStrikesConfig) {
         db.ref(`rooms/__blocked__/${myUid}`).set({
           reason: `Auto-blocked after ${myStrikes} moderation strikes (${reasonStr})`,
           blockedAt: firebase.database.ServerValue.TIMESTAMP
@@ -377,8 +394,8 @@
   function moderateMessage(rawText) {
     const orig = String(rawText || '').trim();
     if (!orig) return { ok: false, reason: 'Message cannot be empty.' };
-    if (orig.length > 800) {
-      return { ok: false, reason: 'Message is too long (max 800 characters).' };
+    if (orig.length > maxMsgLenConfig) {
+      return { ok: false, reason: `Message is too long (max ${maxMsgLenConfig} characters).` };
     }
 
     let masked = orig;
@@ -2266,7 +2283,7 @@
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: CS_AI_SYSTEM }] },
+          systemInstruction: { parts: [{ text: aiCustomPersona ? `${CS_AI_SYSTEM} Additional behavior: ${aiCustomPersona}` : CS_AI_SYSTEM }] },
           contents: csAiHistory
         })
       });
