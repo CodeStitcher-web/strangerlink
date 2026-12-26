@@ -330,6 +330,20 @@
       : new RegExp(escapeRegex(w), 'gi');
   });
 
+  let DYNAMIC_BANNED_REGEXES = [];
+  if (typeof db !== 'undefined') {
+    db.ref('rooms/__config__/badWords').on('value', (snap) => {
+      const val = snap.val();
+      const words = Array.isArray(val) ? val : (val ? Object.values(val) : []);
+      DYNAMIC_BANNED_REGEXES = words
+        .map((w) => String(w || '').trim())
+        .filter(Boolean)
+        .map((w) => (/^[a-z0-9 ]+$/i.test(w)
+          ? new RegExp(`\\b${escapeRegex(w)}\\b`, 'gi')
+          : new RegExp(escapeRegex(w), 'gi')));
+    });
+  }
+
   let myStrikes = 0;
   try { myStrikes = Number(localStorage.getItem('sl_my_strikes') || '0') || 0; } catch (_) {}
 
@@ -378,7 +392,7 @@
     PHONE_MASK_REGEX.lastIndex = 0;
 
     let hitWord = false;
-    BANNED_WORD_REGEXES.forEach((rx) => {
+    [...BANNED_WORD_REGEXES, ...DYNAMIC_BANNED_REGEXES].forEach((rx) => {
       rx.lastIndex = 0;
       if (rx.test(masked)) {
         hitWord = true;
