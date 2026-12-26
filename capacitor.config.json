@@ -10,13 +10,14 @@
       "presentationOptions": ["badge", "sound", "alert"]
     },
     "SplashScreen": {
-      "launchShowDuration": 1200,
-      "backgroundColor": "#0A0A0D",
+      "launchShowDuration": 0,
+      "backgroundColor": "#000000",
       "showSpinner": false
     },
     "StatusBar": {
+      "overlaysWebView": false,
       "style": "DARK",
-      "backgroundColor": "#0A0A0D"
+      "backgroundColor": "#000000"
     }
   }
 }

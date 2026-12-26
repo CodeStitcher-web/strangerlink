@@ -679,6 +679,16 @@
     themeToggleBtn.title = isDark ? 'Light Mode' : 'Dark Mode';
     if (metaThemeColor) metaThemeColor.setAttribute('content', isDark ? '#000000' : '#FFFFFF');
     try { localStorage.setItem('sl_theme', isDark ? 'dark' : 'light'); } catch (_) {}
+    try {
+      if (window.AndroidSystemBars && typeof window.AndroidSystemBars.setTheme === 'function') {
+        window.AndroidSystemBars.setTheme(isDark);
+      }
+      const sb = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.StatusBar;
+      if (sb) {
+        sb.setBackgroundColor({ color: isDark ? '#000000' : '#FFFFFF' }).catch(() => {});
+        sb.setStyle({ style: isDark ? 'DARK' : 'LIGHT' }).catch(() => {});
+      }
+    } catch (_) {}
   }
 
   let initialTheme = 'light';
