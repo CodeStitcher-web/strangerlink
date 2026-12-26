@@ -282,7 +282,14 @@
 
   const FRIEND_MSG_THRESHOLD = 10;
   const CS_AI_UID = 'cs_ai_assistant';
-  const AI_OFFER_DELAY_MS = 5000;
+  let aiEnabledConfig = true;
+  let aiDelayMsConfig = 5000;
+  let aiCustomGreeting = '';
+  if (typeof db !== 'undefined') {
+    db.ref('rooms/__config__/aiEnabled').on('value', (s) => { aiEnabledConfig = s.val() !== false; });
+    db.ref('rooms/__config__/aiDelayMs').on('value', (s) => { const v = Number(s.val()); if (v >= 3000) aiDelayMsConfig = v; });
+    db.ref('rooms/__config__/aiGreeting').on('value', (s) => { aiCustomGreeting = s.val() ? String(s.val()) : ''; });
+  }
   const AI_COUNTDOWN_SECS = 10;
   // Cloudflare Worker proxy URL (keeps your Gemini key 100% secret!)
   const CS_AI_PROXY_URL = 'https://cs-ai.ratul12208108.workers.dev';
@@ -2318,7 +2325,7 @@
     playSound('typing');
     scrollToBottom(true);
 
-    const intro = "Hey! Ami Stranger AI, CodeStitcher amake baniyeche (https://codestitcher-web.github.io/). Kemon acho ajke?";
+    const intro = aiCustomGreeting || "Hey! Ami Stranger AI, CodeStitcher amake baniyeche (https://codestitcher-web.github.io/). Kemon acho ajke?";
     csAiHistory.push({ role: 'model', parts: [{ text: intro }] });
     aiReplyTimer = setTimeout(() => {
       if (!isAiChat || chatState !== 'connected') return;
@@ -2755,12 +2762,12 @@
     };
     queueWatchRef.on('value', queueWatchCb);
 
-    // After 15 seconds with no stranger, offer optional Stranger AI chat (user chooses!)
+    // After configurable delay with no stranger, offer optional Stranger AI chat (if enabled in Admin)
     aiOfferTimer = setTimeout(() => {
-      if (chatState === 'searching' && !isMatching) {
+      if (aiEnabledConfig && chatState === 'searching' && !isMatching) {
         showAiOfferCard();
       }
-    }, AI_OFFER_DELAY_MS);
+    }, aiDelayMsConfig);
   }
 
   // ============================================================

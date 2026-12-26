@@ -384,6 +384,8 @@
         <button type="button" class="admin-tab-btn active" data-admin-tab="monitor">Live Monitor</button>
         <button type="button" class="admin-tab-btn" data-admin-tab="analytics">Analytics (Geo &amp; OS)</button>
         <button type="button" class="admin-tab-btn" data-admin-tab="moderation">Moderation &amp; Audit</button>
+        <button type="button" class="admin-tab-btn" data-admin-tab="ai">AI &amp; Matchmaking</button>
+        <button type="button" class="admin-tab-btn" data-admin-tab="tools">Tools &amp; Security</button>
         <button type="button" class="admin-tab-btn" data-admin-tab="system">Broadcast &amp; System</button>
       </nav>
 
@@ -421,7 +423,7 @@
           </div>
         </div>
 
-        <!-- Active Users with Search -->
+        <!-- Active Users with Search & State Filter -->
         <section class="section-card">
           <div class="section-head">
             <h2>Active Users (Real-time)</h2>
@@ -429,6 +431,13 @@
               <input id="user-search-input" class="text-input" style="min-width:210px;padding:7px 12px;" type="text" placeholder="Filter by UID, City, OS, chatting..." />
               <span class="section-sub" id="last-updated">Syncing...</span>
             </div>
+          </div>
+          <div class="ctrl-row" id="state-filter-row" style="margin-bottom:12px;">
+            <button type="button" class="btn-xs active-filter" data-state-filter="all" style="background:var(--ink);color:var(--card);">All</button>
+            <button type="button" class="btn-xs" data-state-filter="chatting">Chatting</button>
+            <button type="button" class="btn-xs" data-state-filter="searching">Searching</button>
+            <button type="button" class="btn-xs" data-state-filter="cs-ai">With AI</button>
+            <button type="button" class="btn-xs" data-state-filter="lobby">Lobby</button>
           </div>
           <div id="users-list" class="user-list"></div>
         </section>
@@ -566,6 +575,91 @@
             <span class="section-sub">Session log</span>
           </div>
           <div id="feed-list" class="feed-list"></div>
+        </section>
+      </div>
+
+      <!-- TAB 5: AI & MATCHMAKING -->
+      <div class="admin-tab-panel" id="admin-tab-ai">
+        <div class="controls-grid">
+          <section class="section-card" style="margin-bottom:0;">
+            <div class="section-head">
+              <h2>Stranger AI Controls</h2>
+              <span class="section-sub" id="ai-cfg-status">AI is ENABLED</span>
+            </div>
+            <div class="ctrl-row" style="margin-bottom:12px;">
+              <button id="ai-toggle-btn" class="btn-black" type="button">Disable Stranger AI</button>
+            </div>
+            <div style="margin-bottom:12px;">
+              <div class="section-sub" style="margin-bottom:6px;">Offer Delay: <strong id="ai-delay-val">5s</strong></div>
+              <div class="ctrl-row">
+                <input id="ai-delay-range" type="range" min="3" max="30" value="5" style="flex:1;accent-color:var(--ink);" />
+                <button id="ai-delay-save-btn" class="btn-outline" type="button">Save Delay</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="section-card" style="margin-bottom:0;">
+            <div class="section-head">
+              <h2>AI Greeting &amp; Queue Reset</h2>
+              <span class="section-sub">Live config</span>
+            </div>
+            <div class="ctrl-row" style="margin-bottom:12px;">
+              <input id="ai-greeting-input" class="text-input" type="text" placeholder="Custom Stranger AI intro message..." maxlength="220" />
+              <button id="ai-greeting-save-btn" class="btn-black" type="button">Save</button>
+            </div>
+            <div class="ctrl-row">
+              <button id="clear-queue-btn" class="btn-xs danger" type="button" style="padding:8px 14px;font-size:12px;">Clear Stale Matchmaking Queue</button>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- TAB 6: TOOLS & SECURITY -->
+      <div class="admin-tab-panel" id="admin-tab-tools">
+        <div class="controls-grid">
+          <section class="section-card" style="margin-bottom:0;">
+            <div class="section-head">
+              <h2>Database Health &amp; Latency</h2>
+              <span class="section-sub" id="db-ping-val">Ready</span>
+            </div>
+            <div class="ctrl-row" style="margin-bottom:12px;">
+              <button id="db-ping-btn" class="btn-black" type="button">Ping Firebase RTDB</button>
+            </div>
+            <div class="mini-bars" id="db-health-pills">
+              <span class="mini-pill">Presence: 0</span>
+              <span class="mini-pill">Rooms: 0</span>
+              <span class="mini-pill">Reports: 0</span>
+              <span class="mini-pill">Blocked: 0</span>
+            </div>
+          </section>
+
+          <section class="section-card" style="margin-bottom:0;">
+            <div class="section-head">
+              <h2>Quick Block / Unblock by UID</h2>
+              <span class="section-sub">Direct enforcement</span>
+            </div>
+            <div class="ctrl-row" style="margin-bottom:8px;">
+              <input id="quick-uid-input" class="text-input" type="text" placeholder="Paste user UID (e.g. u_...)" />
+            </div>
+            <div class="ctrl-row">
+              <input id="quick-reason-input" class="text-input" type="text" placeholder="Reason (optional)" />
+              <button id="quick-block-btn" class="btn-xs danger" type="button" style="padding:9px 14px;font-size:12px;">Block</button>
+              <button id="quick-unblock-btn" class="btn-outline" type="button">Unblock</button>
+            </div>
+          </section>
+        </div>
+
+        <section class="section-card" style="margin-top:20px;">
+          <div class="section-head">
+            <h2>Bulk Maintenance Operations</h2>
+            <span class="section-sub">Clean old database nodes</span>
+          </div>
+          <div class="ctrl-row">
+            <button id="purge-ended-btn" class="btn-outline" type="button">Purge Ended Rooms</button>
+            <button id="clear-reports-btn" class="btn-outline" type="button">Clear All Reports</button>
+            <button id="clear-audit-btn" class="btn-outline" type="button">Clear Audit Log</button>
+            <button id="reset-visits-btn" class="btn-xs danger" type="button" style="padding:8px 14px;font-size:12px;">Reset Visit Counters</button>
+          </div>
         </section>
       </div>
     </main>
@@ -905,10 +999,19 @@
           }
           if (recordPoint || trendLabels.length === 0) pushTrendPoint(active.length);
 
+          let activeStateFilter = window.__slStateFilter || 'all';
           const q = (userSearchInput ? userSearchInput.value : '').trim().toLowerCase();
-          const filtered = q
-            ? active.filter((u) => `${u.uid} ${u.device} ${u.region} ${u.state} ${u.mood}`.toLowerCase().includes(q))
-            : active;
+          let filtered = active;
+          if (activeStateFilter !== 'all') {
+            if (activeStateFilter === 'searching') {
+              filtered = filtered.filter((u) => u.state === 'searching' || u.state === 'private-wait');
+            } else {
+              filtered = filtered.filter((u) => (u.state || 'lobby') === activeStateFilter);
+            }
+          }
+          if (q) {
+            filtered = filtered.filter((u) => `${u.uid} ${u.device} ${u.os || ''} ${u.browser || ''} ${u.location || ''} ${u.region} ${u.state} ${u.mood}`.toLowerCase().includes(q));
+          }
 
           usersList.innerHTML = '';
           if (filtered.length === 0) {
@@ -1585,6 +1688,174 @@
               addFeedEvent(`Sent warning to ${inspectingRoomId}`);
               inspectWarnInput.value = '';
             }).catch(() => {});
+          });
+        }
+
+        // State Filter Pills
+        document.querySelectorAll('[data-state-filter]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            window.__slStateFilter = btn.dataset.stateFilter;
+            document.querySelectorAll('[data-state-filter]').forEach((b) => {
+              b.style.background = '';
+              b.style.color = '';
+            });
+            btn.style.background = 'var(--ink)';
+            btn.style.color = 'var(--card)';
+            renderUsers(false);
+          });
+        });
+
+        // AI & Matchmaking Controls
+        const aiCfgStatus = document.getElementById('ai-cfg-status');
+        const aiToggleBtn = document.getElementById('ai-toggle-btn');
+        const aiDelayRange = document.getElementById('ai-delay-range');
+        const aiDelayVal = document.getElementById('ai-delay-val');
+        const aiDelaySaveBtn = document.getElementById('ai-delay-save-btn');
+        const aiGreetingInput = document.getElementById('ai-greeting-input');
+        const aiGreetingSaveBtn = document.getElementById('ai-greeting-save-btn');
+        const clearQueueBtn = document.getElementById('clear-queue-btn');
+        let aiEnabledFlag = true;
+
+        db.ref('rooms/__config__/aiEnabled').on('value', (s) => {
+          aiEnabledFlag = s.val() !== false;
+          if (aiCfgStatus) {
+            aiCfgStatus.textContent = aiEnabledFlag ? 'AI is ENABLED' : 'AI is DISABLED';
+            aiCfgStatus.style.color = aiEnabledFlag ? '#16a34a' : '#dc2626';
+          }
+          if (aiToggleBtn) aiToggleBtn.textContent = aiEnabledFlag ? 'Disable Stranger AI' : 'Enable Stranger AI';
+        });
+        if (aiToggleBtn) {
+          aiToggleBtn.addEventListener('click', () => {
+            db.ref('rooms/__config__/aiEnabled').set(!aiEnabledFlag)
+              .then(() => { logAudit('AI_TOGGLE', !aiEnabledFlag ? 'Enabled' : 'Disabled'); addFeedEvent(`Stranger AI ${!aiEnabledFlag ? 'enabled' : 'disabled'}`); });
+          });
+        }
+        if (aiDelayRange && aiDelayVal) {
+          aiDelayRange.addEventListener('input', () => { aiDelayVal.textContent = aiDelayRange.value + 's'; });
+        }
+        db.ref('rooms/__config__/aiDelayMs').on('value', (s) => {
+          const ms = Number(s.val()) || 5000;
+          const sec = Math.max(3, Math.min(30, Math.round(ms / 1000)));
+          if (aiDelayRange) aiDelayRange.value = sec;
+          if (aiDelayVal) aiDelayVal.textContent = sec + 's';
+        });
+        if (aiDelaySaveBtn && aiDelayRange) {
+          aiDelaySaveBtn.addEventListener('click', () => {
+            const ms = Number(aiDelayRange.value) * 1000;
+            db.ref('rooms/__config__/aiDelayMs').set(ms)
+              .then(() => { logAudit('AI_DELAY', `${aiDelayRange.value}s`); addFeedEvent(`AI offer delay set to ${aiDelayRange.value}s`); });
+          });
+        }
+        db.ref('rooms/__config__/aiGreeting').on('value', (s) => {
+          if (aiGreetingInput && s.val()) aiGreetingInput.value = s.val();
+        });
+        if (aiGreetingSaveBtn && aiGreetingInput) {
+          aiGreetingSaveBtn.addEventListener('click', () => {
+            const txt = aiGreetingInput.value.trim();
+            db.ref('rooms/__config__/aiGreeting').set(txt || null)
+              .then(() => { logAudit('AI_GREETING', txt || 'Default'); addFeedEvent('Updated AI greeting'); });
+          });
+        }
+        if (clearQueueBtn) {
+          clearQueueBtn.addEventListener('click', () => {
+            if (!confirm('Clear all waiting users from matchmaking queue?')) return;
+            db.ref('queue').remove().catch(() => {});
+            db.ref('rooms/__queue__').remove().catch(() => {});
+            logAudit('CLEAR_QUEUE', 'Cleared matchmaking queue');
+            addFeedEvent('Cleared matchmaking queue');
+          });
+        }
+
+        // Tools & Security Controls
+        const dbPingBtn = document.getElementById('db-ping-btn');
+        const dbPingVal = document.getElementById('db-ping-val');
+        const dbHealthPills = document.getElementById('db-health-pills');
+        function refreshDbHealth() {
+          if (!dbHealthPills) return;
+          const pCnt = presenceSnap ? presenceSnap.numChildren() : 0;
+          const rCnt = roomsSnap ? roomsSnap.numChildren() : 0;
+          const repCnt = reportsSnap ? reportsSnap.numChildren() : 0;
+          const bCnt = Object.keys(blockedMap || {}).length;
+          dbHealthPills.innerHTML =
+            `<span class="mini-pill">Presence: ${pCnt}</span>` +
+            `<span class="mini-pill">Rooms: ${rCnt}</span>` +
+            `<span class="mini-pill">Reports: ${repCnt}</span>` +
+            `<span class="mini-pill">Blocked: ${bCnt}</span>`;
+        }
+        db.ref('presence').on('value', refreshDbHealth);
+        db.ref('rooms').on('value', refreshDbHealth);
+        if (dbPingBtn && dbPingVal) {
+          dbPingBtn.addEventListener('click', () => {
+            const t0 = performance.now();
+            dbPingVal.textContent = 'Pinging...';
+            db.ref('.info/serverTimeOffset').once('value').then(() => {
+              const ms = Math.round(performance.now() - t0);
+              dbPingVal.textContent = `${ms} ms (Healthy)`;
+              dbPingVal.style.color = ms < 300 ? '#16a34a' : '#d97706';
+              refreshDbHealth();
+            }).catch(() => { dbPingVal.textContent = 'Timeout'; });
+          });
+        }
+
+        const quickUidInput = document.getElementById('quick-uid-input');
+        const quickReasonInput = document.getElementById('quick-reason-input');
+        const quickBlockBtn = document.getElementById('quick-block-btn');
+        const quickUnblockBtn = document.getElementById('quick-unblock-btn');
+        if (quickBlockBtn && quickUidInput) {
+          quickBlockBtn.addEventListener('click', () => {
+            const uid = quickUidInput.value.trim();
+            if (!uid) return;
+            blockUser(uid, (quickReasonInput && quickReasonInput.value.trim()) || 'Quick block by Admin');
+            quickUidInput.value = '';
+          });
+        }
+        if (quickUnblockBtn && quickUidInput) {
+          quickUnblockBtn.addEventListener('click', () => {
+            const uid = quickUidInput.value.trim();
+            if (!uid) return;
+            unblockUser(uid);
+            quickUidInput.value = '';
+          });
+        }
+
+        const purgeEndedBtn = document.getElementById('purge-ended-btn');
+        const clearReportsBtn = document.getElementById('clear-reports-btn');
+        const clearAuditBtn = document.getElementById('clear-audit-btn');
+        const resetVisitsBtn = document.getElementById('reset-visits-btn');
+
+        if (purgeEndedBtn) {
+          purgeEndedBtn.addEventListener('click', () => {
+            if (!roomsSnap) return;
+            let purged = 0;
+            roomsSnap.forEach((c) => {
+              if (['__stats__', '__privateRooms__', '__reports__', '__blocked__', '__broadcast__', '__config__', '__strikes__', '__audit__', '__queue__'].includes(c.key)) return;
+              const v = c.val() || {};
+              if (v.meta && v.meta.endedBy) {
+                db.ref(`rooms/${c.key}`).remove().catch(() => {});
+                purged++;
+              }
+            });
+            logAudit('PURGE_ROOMS', `Removed ${purged} ended rooms`);
+            addFeedEvent(`Purged ${purged} ended rooms`);
+          });
+        }
+        if (clearReportsBtn) {
+          clearReportsBtn.addEventListener('click', () => {
+            if (!confirm('Clear all user reports?')) return;
+            db.ref('rooms/__reports__').remove().then(() => logAudit('CLEAR_REPORTS', 'All reports cleared'));
+          });
+        }
+        if (clearAuditBtn) {
+          clearAuditBtn.addEventListener('click', () => {
+            if (!confirm('Clear moderation audit log?')) return;
+            db.ref('rooms/__audit__').remove().catch(() => {});
+          });
+        }
+        if (resetVisitsBtn) {
+          resetVisitsBtn.addEventListener('click', () => {
+            if (!confirm('Reset Total Visits & Unique Visitors to 0?')) return;
+            db.ref('rooms/__stats__').set({ totalVisits: 0, uniqueVisitors: 0 })
+              .then(() => logAudit('RESET_VISITS', 'Counters reset to 0'));
           });
         }
       }
