@@ -2682,7 +2682,7 @@
     if (chatState === 'searching') {
       leaveQueue();
       cancelPendingPrivateRoom();
-      showLobby();
+      startSearch();
       return;
     }
     if (chatState === 'ended') {
