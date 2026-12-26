@@ -4422,19 +4422,40 @@
           return;
         }
         const hasBangla = /[\u0980-\u09FF]/.test(msg.text);
+        const sl = hasBangla ? 'bn' : 'en';
         const tl = hasBangla ? 'en' : 'bn';
         showToast('Translating...');
+        let translated = '';
         try {
           const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${tl}&dt=t&q=${encodeURIComponent(msg.text)}`;
           const res = await fetch(url);
-          const json = await res.json();
-          const translated = Array.isArray(json && json[0]) ? json[0].map((part) => part[0]).join('') : '';
-          if (!translated) throw new Error('Empty translation');
+          if (res.ok) {
+            const json = await res.json();
+            if (Array.isArray(json && json[0])) {
+              translated = json[0].map((part) => part[0]).join('');
+            }
+          }
+        } catch (_) {}
+
+        if (!translated) {
+          try {
+            const mmUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(msg.text)}&langpair=${sl}|${tl}`;
+            const mmRes = await fetch(mmUrl);
+            if (mmRes.ok) {
+              const mmJson = await mmRes.json();
+              if (mmJson && mmJson.responseData && mmJson.responseData.translatedText) {
+                translated = mmJson.responseData.translatedText;
+              }
+            }
+          } catch (_) {}
+        }
+
+        if (translated) {
           noteEl = document.createElement('div');
           noteEl.className = 'msg-translated-note';
           noteEl.textContent = `🌐 ${translated}`;
           bubbleEl.appendChild(noteEl);
-        } catch (_) {
+        } else {
           showToast('Translation unavailable right now');
         }
       });
