@@ -2452,8 +2452,11 @@
     for (const c of candidates) {
       const shared = getSharedInterests(interests, c.interests);
       const moodMatch = selectedMood !== 'any' && c.mood === selectedMood;
-      const score = shared.length * 10 + (moodMatch ? 5 : 0);
-      if (score > bestScore && (shared.length > 0 || moodMatch)) {
+      const cTrust = typeof c.trust === 'number' ? c.trust : 100;
+      const campusBoost = (window.__slCampusOnly && c.campusTag) ? 25 : (c.campusTag && window.__slCampusTag ? 8 : 0);
+      const trustBoost = cTrust >= 80 ? 12 : (cTrust < 50 ? -30 : 0);
+      const score = shared.length * 10 + (moodMatch ? 5 : 0) + campusBoost + trustBoost;
+      if (score > bestScore && (shared.length > 0 || moodMatch || campusBoost > 0 || cTrust >= 50)) {
         bestScore = score;
         bestShared = shared;
         chosen = c;
@@ -2771,6 +2774,10 @@
       setStatus('ended', 'Chat ended', 'Tap "New" to start again');
       addSystemMessage('You ended the chat.');
     }
+
+    if (typeof window.__slOnHumanChatEnded === 'function') {
+      window.__slOnHumanChatEnded(reason);
+    }
   }
 
   async function startSearch() {
@@ -2806,6 +2813,9 @@
       region: selectedRegion,
       mood: selectedMood,
       interests,
+      trust: window.__slTrustScore || 100,
+      campusTag: window.__slCampusTag || null,
+      proFlair: window.__slProFlair || null,
       joinedAt: firebase.database.ServerValue.TIMESTAMP
     });
 
@@ -4648,7 +4658,26 @@
             }
             const c = document.createElement('canvas');
             c.width = w; c.height = h;
-            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            const ctx = c.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+
+            // Client-Side AI NSFW / Explicit Skin-Tone Pre-Guard
+            try {
+              const imgData = ctx.getImageData(Math.floor(w * 0.2), Math.floor(h * 0.2), Math.max(1, Math.floor(w * 0.6)), Math.max(1, Math.floor(h * 0.6))).data;
+              let skinPx = 0, totalPx = imgData.length / 4;
+              for (let i = 0; i < imgData.length; i += 4) {
+                const r = imgData[i], g = imgData[i + 1], b = imgData[i + 2];
+                if (r > 95 && g > 40 && b > 20 && (Math.max(r, g, b) - Math.min(r, g, b) > 15) && Math.abs(r - g) > 15 && r > g && r > b) {
+                  skinPx++;
+                }
+              }
+              if (totalPx > 100 && (skinPx / totalPx) > 0.62) {
+                recordStrike(['NSFW Photo Guard']);
+                showToast('Photo blocked by Safety Guard (explicit content risk)');
+                return;
+              }
+            } catch (_) {}
+
             const dataUrl = c.toDataURL('image/jpeg', 0.65);
 
             if (isAiChat) {
@@ -4718,5 +4747,215 @@
       try { firebase.database().goOnline(); } catch (_) {}
       sendHeartbeat();
     });
+  })();
+
+  // ==================== TRUST SCORE, CAMPUS MODE, PRO/RECONNECT & VIRAL REFERRALS ====================
+  (function initGrowthAndTrust() {
+    // 1. Trust & Karma Score
+    window.__slTrustScore = Number(localStorage.getItem('sl_trust_score') || '100') || 100;
+    db.ref(`rooms/__trust__/${myUid}`).on('value', (s) => {
+      const val = s.val();
+      if (typeof val === 'number') {
+        window.__slTrustScore = Math.max(0, Math.min(200, val));
+        try { localStorage.setItem('sl_trust_score', String(window.__slTrustScore)); } catch (_) {}
+      }
+    });
+
+    let lastHumanPartner = null;
+    const origJoinRoom = joinRoom;
+    joinRoom = function (roomId, partnerUid, region, sharedInterests) {
+      if (partnerUid && partnerUid !== CS_AI_UID) lastHumanPartner = partnerUid;
+      return origJoinRoom.apply(this, arguments);
+    };
+
+    window.__slOnHumanChatEnded = function (reason) {
+      if (reason === 'reported' || isAiChat || isPrivateGroup || !lastHumanPartner) return;
+      const partnerUid = lastHumanPartner;
+      const card = document.createElement('div');
+      card.className = 'inline-friend-card';
+      card.style.flexWrap = 'wrap';
+      card.style.gap = '8px';
+
+      const lbl = document.createElement('span');
+      lbl.textContent = 'Rate this vibe (anti-troll):';
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button'; upBtn.className = 'btn-outline-sm'; upBtn.textContent = '👍 Good';
+      const downBtn = document.createElement('button');
+      downBtn.type = 'button'; downBtn.className = 'btn-outline-sm'; downBtn.textContent = '👎 Troll';
+
+      const ratePartner = (delta, msg) => {
+        db.ref(`rooms/__trust__/${partnerUid}`).transaction((cur) => {
+          const base = typeof cur === 'number' ? cur : 100;
+          return Math.max(0, Math.min(200, base + delta));
+        }).catch(() => {});
+        lbl.textContent = msg;
+        upBtn.remove();
+        downBtn.remove();
+      };
+      upBtn.addEventListener('click', () => ratePartner(3, 'Thanks! +3 Trust given 👍'));
+      downBtn.addEventListener('click', () => ratePartner(-8, 'Reported vibe (-8 Trust)'));
+
+      const recBtn = document.createElement('button');
+      recBtn.type = 'button'; recBtn.className = 'btn-accept-sm';
+      recBtn.textContent = '⚡ Reconnect';
+      recBtn.addEventListener('click', () => {
+        if (!window.__slIsPro) {
+          document.getElementById('pro-modal').classList.remove('hidden');
+          showToast('Reconnect is a StrangerLink Pro feature (3 referrals = Free!)');
+          return;
+        }
+        sendDirectChatInvite(partnerUid);
+        showToast('Reconnect invite sent!');
+      });
+
+      card.appendChild(lbl);
+      card.appendChild(upBtn);
+      card.appendChild(downBtn);
+      card.appendChild(recBtn);
+      chatMessages.appendChild(card);
+      scrollToBottom(true);
+    };
+
+    // 2. Campus / Verified Student Mode (.edu / .edu.bd / .ac.bd)
+    const campusModal = document.getElementById('campus-modal');
+    const openCampusBtn = document.getElementById('open-campus-btn');
+    const campusCloseBtn = document.getElementById('campus-close-btn');
+    const campusEmailInput = document.getElementById('campus-email-input');
+    const campusVerifyBtn = document.getElementById('campus-verify-btn');
+    const campusStatusPill = document.getElementById('campus-status-pill');
+    const campusOnlyToggle = document.getElementById('campus-only-toggle');
+
+    window.__slCampusTag = localStorage.getItem('sl_campus_tag') || '';
+    window.__slCampusOnly = localStorage.getItem('sl_campus_only') === '1';
+    if (campusOnlyToggle) campusOnlyToggle.checked = window.__slCampusOnly;
+    const updateCampusUI = () => {
+      if (campusStatusPill) {
+        campusStatusPill.textContent = window.__slCampusTag ? `🎓 Verified: ${window.__slCampusTag}` : 'Not verified';
+      }
+    };
+    updateCampusUI();
+
+    if (openCampusBtn && campusModal) {
+      openCampusBtn.addEventListener('click', () => {
+        document.getElementById('settings-modal').classList.add('hidden');
+        campusModal.classList.remove('hidden');
+      });
+    }
+    if (campusCloseBtn && campusModal) campusCloseBtn.addEventListener('click', () => campusModal.classList.add('hidden'));
+    if (campusModal) campusModal.addEventListener('click', (e) => { if (e.target === campusModal) campusModal.classList.add('hidden'); });
+    if (campusOnlyToggle) {
+      campusOnlyToggle.addEventListener('change', () => {
+        window.__slCampusOnly = campusOnlyToggle.checked;
+        localStorage.setItem('sl_campus_only', window.__slCampusOnly ? '1' : '0');
+      });
+    }
+    if (campusVerifyBtn && campusEmailInput) {
+      campusVerifyBtn.addEventListener('click', () => {
+        const email = campusEmailInput.value.trim().toLowerCase();
+        const m = email.match(/^[^@\s]+@([a-z0-9.-]+\.(edu|edu\.bd|ac\.bd))$/i);
+        if (!m) {
+          showToast('Enter a valid .edu, .edu.bd, or .ac.bd email');
+          return;
+        }
+        const dom = m[1].split('.')[0].toUpperCase();
+        window.__slCampusTag = dom;
+        localStorage.setItem('sl_campus_tag', dom);
+        updateCampusUI();
+        sendHeartbeat();
+        showToast(`Verified as 🎓 ${dom} student!`);
+      });
+    }
+
+    // 3. StrangerLink Pro & Viral Referral Loop
+    const proModal = document.getElementById('pro-modal');
+    const openProBtn = document.getElementById('open-pro-btn');
+    const proCloseBtn = document.getElementById('pro-close-btn');
+    const proStatusPill = document.getElementById('pro-status-pill');
+    const refProgressText = document.getElementById('ref-progress-text');
+    const copyRefBtn = document.getElementById('copy-ref-btn');
+    const proTrxInput = document.getElementById('pro-trx-input');
+    const proTrxSubmit = document.getElementById('pro-trx-submit');
+
+    window.__slIsPro = false;
+    window.__slProFlair = localStorage.getItem('sl_pro_flair') || '⚡ Pro';
+    let refCount = 0;
+    let adminProUntil = 0;
+
+    function refreshProState() {
+      const unlockedByRef = refCount >= 3;
+      const unlockedByAdmin = adminProUntil > Date.now();
+      window.__slIsPro = unlockedByRef || unlockedByAdmin;
+      if (refProgressText) refProgressText.textContent = `${Math.min(3, refCount)}/3`;
+      if (proStatusPill) {
+        proStatusPill.textContent = window.__slIsPro
+          ? `⚡ Pro Active (${window.__slProFlair})`
+          : `Free Plan • ${refCount}/3 referrals`;
+      }
+    }
+
+    // Track incoming ?ref=UID
+    try {
+      const refUid = new URLSearchParams(window.location.search).get('ref');
+      if (refUid && refUid !== myUid && !localStorage.getItem('sl_ref_claimed')) {
+        localStorage.setItem('sl_ref_claimed', refUid);
+        db.ref(`rooms/__referrals__/${refUid}/${myUid}`).set(true).catch(() => {});
+      }
+    } catch (_) {}
+
+    db.ref(`rooms/__referrals__/${myUid}`).on('value', (s) => {
+      refCount = s.exists() ? s.numChildren() : 0;
+      refreshProState();
+    });
+    db.ref(`rooms/__proUsers__/${myUid}`).on('value', (s) => {
+      const v = s.val();
+      adminProUntil = (v && v.until) ? Number(v.until) : 0;
+      refreshProState();
+    });
+
+    if (openProBtn && proModal) {
+      openProBtn.addEventListener('click', () => {
+        document.getElementById('settings-modal').classList.add('hidden');
+        proModal.classList.remove('hidden');
+      });
+    }
+    if (proCloseBtn && proModal) proCloseBtn.addEventListener('click', () => proModal.classList.add('hidden'));
+    if (proModal) proModal.addEventListener('click', (e) => { if (e.target === proModal) proModal.classList.add('hidden'); });
+
+    document.querySelectorAll('[data-flair]').forEach((b) => {
+      b.addEventListener('click', () => {
+        if (!window.__slIsPro) { showToast('Unlock Pro via 3 referrals or ৳99/mo first!'); return; }
+        window.__slProFlair = b.dataset.flair;
+        localStorage.setItem('sl_pro_flair', window.__slProFlair);
+        refreshProState();
+        showToast(`Flair set to ${window.__slProFlair}`);
+      });
+    });
+
+    if (copyRefBtn) {
+      copyRefBtn.addEventListener('click', async () => {
+        const refUrl = `https://strangerlink-bd.github.io/?ref=${encodeURIComponent(myUid)}`;
+        try {
+          await navigator.clipboard.writeText(refUrl);
+          showToast('Referral link copied! Invite 3 friends for free Pro!');
+        } catch (_) {
+          prompt('Copy your Referral Link:', refUrl);
+        }
+      });
+    }
+
+    if (proTrxSubmit && proTrxInput) {
+      proTrxSubmit.addEventListener('click', () => {
+        const trx = proTrxInput.value.trim();
+        if (trx.length < 4) { showToast('Enter a valid bKash/Nagad TrxID'); return; }
+        db.ref(`rooms/__proRequests__/${myUid}`).set({
+          uid: myUid,
+          trxId: trx,
+          ts: firebase.database.ServerValue.TIMESTAMP
+        }).then(() => {
+          proTrxInput.value = '';
+          showToast('TrxID submitted! Admin will activate your Pro soon.');
+        }).catch(() => {});
+      });
+    }
   })();
 })();

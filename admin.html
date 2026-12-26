@@ -791,6 +791,14 @@
             <button id="reset-visits-btn" class="btn-xs danger" type="button" style="padding:8px 14px;font-size:12px;">Reset Visit Counters</button>
           </div>
         </section>
+
+        <section class="section-card" style="margin-top:20px;">
+          <div class="section-head">
+            <h2>StrangerLink Pro Requests (bKash / Nagad)</h2>
+            <span class="section-sub" id="pro-req-count">0 pending</span>
+          </div>
+          <div id="pro-req-list" class="user-list"></div>
+        </section>
       </div>
     </main>
   </div>
@@ -2243,6 +2251,45 @@
             });
           });
         }
+
+        // Pro Upgrade Requests (bKash / Nagad TrxID)
+        const proReqListEl = document.getElementById('pro-req-list');
+        const proReqCountEl = document.getElementById('pro-req-count');
+        db.ref('rooms/__proRequests__').on('value', (s) => {
+          if (!proReqListEl) return;
+          const map = s.val() || {};
+          const entries = Object.entries(map);
+          if (proReqCountEl) proReqCountEl.textContent = `${entries.length} pending`;
+          proReqListEl.innerHTML = '';
+          if (!entries.length) {
+            proReqListEl.innerHTML = '<div class="empty">No pending Pro upgrade requests.</div>';
+            return;
+          }
+          entries.forEach(([uid, v]) => {
+            const row = document.createElement('div');
+            row.className = 'user-item';
+            const left = document.createElement('div');
+            left.innerHTML = `<div class="user-id">${uid.replace(/</g, '&lt;')}</div><div class="user-meta">TrxID: ${(v.trxId || '').replace(/</g, '&lt;')}</div>`;
+            const right = document.createElement('div');
+            right.className = 'item-actions';
+            const appBtn = document.createElement('button');
+            appBtn.type = 'button'; appBtn.className = 'btn-xs'; appBtn.textContent = 'Approve 30d';
+            appBtn.addEventListener('click', () => {
+              const until = Date.now() + 30 * 86400000;
+              db.ref(`rooms/__proUsers__/${uid}`).set({ until, trxId: v.trxId || '' })
+                .then(() => db.ref(`rooms/__proRequests__/${uid}`).remove())
+                .then(() => { logAudit('PRO_APPROVE', `${uid} (${v.trxId || ''})`); addFeedEvent(`Approved 30d Pro for ${uid}`); });
+            });
+            const rejBtn = document.createElement('button');
+            rejBtn.type = 'button'; rejBtn.className = 'btn-xs danger'; rejBtn.textContent = 'Reject';
+            rejBtn.addEventListener('click', () => {
+              db.ref(`rooms/__proRequests__/${uid}`).remove().then(() => logAudit('PRO_REJECT', uid));
+            });
+            right.appendChild(appBtn); right.appendChild(rejBtn);
+            row.appendChild(left); row.appendChild(right);
+            proReqListEl.appendChild(row);
+          });
+        });
       }
 
       if (sessionStorage.getItem(SESSION_KEY) === '1') startMonitor();

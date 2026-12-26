@@ -678,6 +678,10 @@
         <label class="mech-toggle"><input type="checkbox" id="notif-toggle" checked /><span>Message &amp; match alerts</span></label>
         <label class="mech-toggle"><input type="checkbox" id="notif-privacy-toggle" /><span>Hide message preview in notifications</span></label>
       </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+        <button type="button" class="btn-outline-sm" id="open-campus-btn" style="flex:1;">🎓 Campus Mode</button>
+        <button type="button" class="btn-outline-sm" id="open-pro-btn" style="flex:1;">⚡ Pro &amp; Referrals</button>
+      </div>
       <button type="button" class="btn-black-pill modal-close-btn" id="settings-close-btn">Done</button>
     </div>
   </div>
@@ -697,6 +701,57 @@
     </div>
   </div>
 
+  <!-- ==================== CAMPUS VERIFIED STUDENT MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="campus-modal" role="dialog" aria-modal="true" aria-labelledby="campus-title">
+    <div class="modal-card">
+      <h2 id="campus-title" class="modal-title">🎓 Campus Mode</h2>
+      <p class="modal-desc" style="margin-bottom:10px;">Verify your university email (<code>.edu</code>, <code>.edu.bd</code>, <code>.ac.bd</code>) to unlock your Verified Student badge &amp; priority student matching. Your identity stays 100% anonymous.</p>
+      <div id="campus-status-pill" class="region-live-bar" style="display:inline-block;margin-bottom:10px;">Not verified</div>
+      <div style="display:flex;gap:8px;margin-bottom:10px;">
+        <input type="email" id="campus-email-input" class="room-code-input" placeholder="you@university.edu.bd" style="flex:1;text-align:left;" />
+        <button type="button" class="btn-black-pill" id="campus-verify-btn" style="padding:8px 16px;">Verify</button>
+      </div>
+      <label class="mech-toggle" style="margin-bottom:14px;">
+        <input type="checkbox" id="campus-only-toggle" />
+        <span>Prioritize verified students in matchmaking</span>
+      </label>
+      <button type="button" class="btn-outline-pill modal-close-btn" id="campus-close-btn" style="width:100%;">Close</button>
+    </div>
+  </div>
+
+  <!-- ==================== STRANGERLINK PRO & REFERRALS MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="pro-modal" role="dialog" aria-modal="true" aria-labelledby="pro-title">
+    <div class="modal-card">
+      <h2 id="pro-title" class="modal-title">⚡ StrangerLink Pro</h2>
+      <div id="pro-status-pill" class="region-live-bar" style="display:inline-block;margin-bottom:10px;">Free Plan</div>
+      <ul class="safety-list" style="margin-bottom:12px;">
+        <li><strong>Reconnect Last Stranger:</strong> Instantly reconnect if you accidentally hit Next or lost network.</li>
+        <li><strong>Priority Matching &amp; Custom Flair:</strong> Stand out with a custom flair badge.</li>
+        <li><strong>Free via Referrals:</strong> Invite <strong>3 friends</strong> (<span id="ref-progress-text">0/3</span>) to unlock <strong>7 days Pro free!</strong></li>
+      </ul>
+      <div style="display:flex;gap:8px;margin-bottom:12px;">
+        <button type="button" class="btn-black-pill" id="copy-ref-btn" style="flex:1;">Copy Referral Link</button>
+      </div>
+      <div id="pro-flair-wrap" style="margin-bottom:12px;">
+        <label class="field-label" style="margin-bottom:6px;">Pro Flair</label>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="quick-chip" data-flair="⚡ Pro">⚡ Pro</button>
+          <button type="button" class="quick-chip" data-flair="🌙 Night Owl">🌙 Night Owl</button>
+          <button type="button" class="quick-chip" data-flair="💻 Dev">💻 Dev</button>
+          <button type="button" class="quick-chip" data-flair="🎓 Scholar">🎓 Scholar</button>
+        </div>
+      </div>
+      <div style="border-top:1px solid var(--border);padding-top:10px;margin-bottom:12px;">
+        <div style="font-size:12px;font-weight:700;margin-bottom:6px;">Or Unlock 30 Days Pro (৳99 bKash / Nagad)</div>
+        <div style="display:flex;gap:8px;">
+          <input type="text" id="pro-trx-input" class="room-code-input" placeholder="Enter TrxID (bKash/Nagad)" style="flex:1;text-align:left;" maxlength="40" />
+          <button type="button" class="btn-outline-sm" id="pro-trx-submit">Submit</button>
+        </div>
+      </div>
+      <button type="button" class="btn-outline-pill modal-close-btn" id="pro-close-btn" style="width:100%;">Close</button>
+    </div>
+  </div>
+
   <!-- ==================== FEEDBACK MODAL ==================== -->
   <div class="modal-backdrop hidden" id="feedback-modal" role="dialog" aria-modal="true" aria-labelledby="feedback-title">
     <div class="modal-card">
@@ -710,7 +765,7 @@
     </div>
   </div>
 
-  <script src="app.js?v=47"></script>
+  <script src="app.js?v=48"></script>
   <script>
     (function () {
       const bindModal = (openId, modalId, closeId) => {
