@@ -1,0 +1,8 @@
+{
+  "name": "stitcherbot",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-27",
+  "triggers": {
+    "crons": ["*/10 * * * *"]
+  }
+}
