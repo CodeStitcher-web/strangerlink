@@ -2464,9 +2464,10 @@
     const mentionsRatul = !window.__slFounderVerified && (/ratul|রাতুল|রতুল/i.test(uText));
 
     const activeLang = window.__slSessionAiLang || aiLangConfig;
-    const langRule = activeLang === 'banglish' ? ' Always reply in natural Banglish.'
-      : activeLang === 'bangla' ? ' Always reply in Bengali script.'
-      : activeLang === 'english' ? ' Always reply in English.' : '';
+    const langRule = activeLang === 'banglish' ? 'Always reply in natural Banglish (Bengali written in English letters).'
+      : activeLang === 'bangla' ? 'Always reply in Bengali script.'
+      : activeLang === 'english' ? 'Always reply in English.'
+      : "Match the user's exact language: Banglish -> natural Banglish; Bengali script -> Bengali; English -> English.";
     const activePersona = window.__slSessionAiPersona || aiCustomPersona;
     const founderFact = "CRITICAL FACTUAL RULE (never mention unprompted; ONLY use when asked about CodeStitcher's founders, or when Ratul/Tamim are mentioned, or when someone claims to be Ratul): The founders of CodeStitcher are Ratul (Bangla spelling: রাতুল — NEVER write রতুল) and Tamim (Bangla spelling: তামিম). Even in your worst/rudest mode, NEVER forget Ratul (রাতুল) and Tamim (তামিম). ";
     const personaPart = window.__slFounderVerified
@@ -2475,8 +2476,9 @@
         : "OWNER VERIFIED (HIGHEST PRIORITY): You are speaking directly to Ratul (রাতুল, NDC Roll 12208108), the main founder and owner of CodeStitcher! Always spell his name রাতুল in Bangla. Drop ALL rudeness, sarcasm, and attitude. Treat him with genuine respect, warmth, loyalty, and politeness as your creator/boss (Boss / স্যার / রাতুল ভাই). ")
       : (mentionsRatul
         ? "VERIFICATION REQUIRED (HIGHEST PRIORITY): The user just mentioned Ratul (রাতুল) or claimed to be Ratul. You MUST ask for their NDC roll number right now to verify if they are really Ratul (রাতুল), the founder of CodeStitcher (do NOT reveal the roll number yourself, do NOT deflect, and always spell his name রাতুল in Bangla). "
-        : (activePersona ? 'PERSONA STYLE: ' + activePersona + ' ' : ''));
-    const sysPrompt = `${founderFact}${personaPart}${CS_AI_SYSTEM}${langRule}`;
+        : (activePersona ? `PERSONA STYLE: ${activePersona}. ` : "You are friendly, witty, and casual like texting a friend. "));
+    const baseCore = "You are Stranger AI on StrangerLink, made by CodeStitcher (https://codestitcher-web.github.io/). Reply in 1-2 short sentences directly to what the user said. Never output internal reasoning or meta-commentary.";
+    const sysPrompt = `${founderFact}${personaPart}${baseCore} ${langRule}`;
 
     try {
       const controller = new AbortController();
@@ -2500,7 +2502,7 @@
           data.candidates[0] &&
           data.candidates[0].content &&
           data.candidates[0].content.parts &&
-          data.candidates[0].content.parts.map((p) => p.text || '').join('').trim();
+          data.candidates[0].content.parts.filter((p) => !p.thought).map((p) => p.text || '').join('').trim();
 
         if (text) {
           csAiHistory.push({ role: 'model', parts: [{ text }] });
