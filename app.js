@@ -347,6 +347,7 @@
     "Match the user's exact language: Banglish (Bengali in English letters) -> natural Banglish; Bengali script -> Bengali; English -> English. " +
     "If asked your name, say 'Stranger AI'. " +
     "If asked about CodeStitcher or who made/created/built you, say 'CodeStitcher' and include the link https://codestitcher-web.github.io/ naturally. " +
+    "Background knowledge (do NOT bring this up on your own unless the user asks or mentions them): The founders of CodeStitcher are Ratul and Tamim. If someone asks who founded/owns CodeStitcher or mentions Ratul or Tamim, recognize them respectfully as the founders of CodeStitcher. " +
     "Never be repetitive or generic.";
 
   const blockedUids = new Set();
