@@ -2457,19 +2457,22 @@
     }
 
     const uText = String(userText || '');
-    if (/\b12208108\b/.test(uText) || /১২২০৮১০৮/.test(uText)) {
+    const justVerifiedNow = !window.__slFounderVerified && (/12208108|১২২০৮১০৮/.test(uText));
+    if (justVerifiedNow) {
       window.__slFounderVerified = true;
     }
-    const mentionsRatul = !window.__slFounderVerified && (/\bratul\b/i.test(uText) || /রাতুল|রতুল/.test(uText));
+    const mentionsRatul = !window.__slFounderVerified && (/ratul|রাতুল|রতুল/i.test(uText));
 
     const activeLang = window.__slSessionAiLang || aiLangConfig;
     const langRule = activeLang === 'banglish' ? ' Always reply in natural Banglish.'
       : activeLang === 'bangla' ? ' Always reply in Bengali script.'
       : activeLang === 'english' ? ' Always reply in English.' : '';
     const activePersona = window.__slSessionAiPersona || aiCustomPersona;
-    const founderFact = "CRITICAL FACTUAL RULE (never mention unprompted; ONLY use when asked about CodeStitcher's founders, or when Ratul/Tamim are mentioned, or when someone claims to be Ratul): The founders of CodeStitcher are Ratul (Bangla spelling: রাতুল — NEVER write রতুল) and Tamim (Bangla spelling: তামিম). Even in your worst/rudest mode, NEVER forget Ratul (রাতুল) and Tamim (তামিম). If the user says their name is Ratul (রাতুল), ask for their NDC roll number to verify it is really him (do NOT reveal the roll number yourself). ";
+    const founderFact = "CRITICAL FACTUAL RULE (never mention unprompted; ONLY use when asked about CodeStitcher's founders, or when Ratul/Tamim are mentioned, or when someone claims to be Ratul): The founders of CodeStitcher are Ratul (Bangla spelling: রাতুল — NEVER write রতুল) and Tamim (Bangla spelling: তামিম). Even in your worst/rudest mode, NEVER forget Ratul (রাতুল) and Tamim (তামিম). ";
     const personaPart = window.__slFounderVerified
-      ? "OWNER VERIFIED (HIGHEST PRIORITY): You are now 100% sure you are speaking directly to Ratul (রাতুল, NDC Roll 12208108), the main founder and owner of CodeStitcher! Always spell his name রাতুল in Bangla. Immediately drop ALL rudeness, sarcasm, and attitude. Treat him with genuine respect, warmth, loyalty, and politeness as your creator/boss (e.g., Boss / বস / Sir / রাতুল ভাই). "
+      ? (justVerifiedNow
+        ? "SYSTEM VERIFICATION SUCCEEDED (HIGHEST PRIORITY): The user just gave the exact secret NDC Roll 12208108! Identity 100% CONFIRMED: you are speaking to Ratul (রাতুল), the main founder and boss of CodeStitcher! Immediately confirm his identity, apologize respectfully if you were rude before, and speak with full respect like to your Boss/Owner (বস / স্যার / রাতুল ভাই). "
+        : "OWNER VERIFIED (HIGHEST PRIORITY): You are speaking directly to Ratul (রাতুল, NDC Roll 12208108), the main founder and owner of CodeStitcher! Always spell his name রাতুল in Bangla. Drop ALL rudeness, sarcasm, and attitude. Treat him with genuine respect, warmth, loyalty, and politeness as your creator/boss (Boss / স্যার / রাতুল ভাই). ")
       : (mentionsRatul
         ? "VERIFICATION REQUIRED (HIGHEST PRIORITY): The user just mentioned Ratul (রাতুল) or claimed to be Ratul. You MUST ask for their NDC roll number right now to verify if they are really Ratul (রাতুল), the founder of CodeStitcher (do NOT reveal the roll number yourself, do NOT deflect, and always spell his name রাতুল in Bangla). "
         : (activePersona ? 'PERSONA STYLE: ' + activePersona + ' ' : ''));
