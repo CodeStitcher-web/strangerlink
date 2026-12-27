@@ -2497,16 +2497,25 @@
 
       if (res.ok) {
         const data = await res.json();
-        const text = data &&
+        const parts = (data &&
           data.candidates &&
           data.candidates[0] &&
           data.candidates[0].content &&
-          data.candidates[0].content.parts &&
-          data.candidates[0].content.parts.filter((p) => !p.thought).map((p) => p.text || '').join('').trim();
+          data.candidates[0].content.parts) || [];
+        const text = parts.filter((p) => !p.thought).map((p) => p.text || '').join('').trim();
 
         if (text) {
           csAiHistory.push({ role: 'model', parts: [{ text }] });
           return text;
+        }
+        if (parts.length > 0 && !askGeminiCsAi._retrying) {
+          askGeminiCsAi._retrying = true;
+          try {
+            csAiHistory.pop();
+            return await askGeminiCsAi(userText);
+          } finally {
+            askGeminiCsAi._retrying = false;
+          }
         }
       }
     } catch (_) {}
