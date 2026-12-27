@@ -42,7 +42,7 @@ const { chromium } = require('playwright');
     await page.waitForTimeout(1500);
 
     const prompts = [
-      'Hi kemon acho?',
+      'Hi! Ami StitcherBot, ami StrangerLink project inspect kortesi. Tumi kemon acho?',
       'Codestitcher er founder ke?',
       'Ami ratul'
     ];
