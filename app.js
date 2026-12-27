@@ -2503,6 +2503,32 @@
       }
     } catch (_) {}
 
+    // Backup free AI fallback when Gemini worker returns 503/429 or times out
+    try {
+      const controller2 = new AbortController();
+      const timeout2 = setTimeout(() => controller2.abort(), 15000);
+      const msgs = [{ role: 'system', content: sysPrompt }];
+      csAiHistory.forEach((m) => {
+        const txt = (m.parts && m.parts[0] && m.parts[0].text) || '';
+        if (txt) msgs.push({ role: m.role === 'model' ? 'assistant' : 'user', content: txt });
+      });
+      const res2 = await fetch('https://text.pollinations.ai/openai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller2.signal,
+        body: JSON.stringify({ model: 'openai', messages: msgs })
+      });
+      clearTimeout(timeout2);
+      if (res2.ok) {
+        const d2 = await res2.json();
+        const t2 = d2 && d2.choices && d2.choices[0] && d2.choices[0].message && d2.choices[0].message.content && d2.choices[0].message.content.trim();
+        if (t2) {
+          csAiHistory.push({ role: 'model', parts: [{ text: t2 }] });
+          return t2;
+        }
+      }
+    } catch (_) {}
+
     return "Network ektu slow lagche — abar ekbar bolo na?";
   }
 
