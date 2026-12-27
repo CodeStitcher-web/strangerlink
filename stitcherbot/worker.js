@@ -19,7 +19,7 @@ async function fetchJson(url) {
   return res.json();
 }
 
-async function inspectSystem() {
+async function inspectSystem(env = {}) {
   const t0 = Date.now();
   let siteOk = false;
   let siteMs = 0;
@@ -52,20 +52,44 @@ async function inspectSystem() {
   } catch (_) {}
 
   let aiStatus = 'Unknown';
-  let aiMs = 0;
   const tAi = Date.now();
   try {
-    const ar = await fetch(AI_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: 'Reply OK' }] },
-        generationConfig: { maxOutputTokens: 10 },
-        contents: [{ role: 'user', parts: [{ text: 'ping' }] }]
-      })
-    });
-    aiMs = Date.now() - tAi;
-    aiStatus = ar.ok ? `200 OK (${aiMs}ms)` : `HTTP ${ar.status} (${aiMs}ms)`;
+    if (env.GEMINI_API_KEY) {
+      const gr = await fetch(
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite-preview:generateContent',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: 'ping' }] }],
+            generationConfig: { maxOutputTokens: 10 }
+          })
+        }
+      );
+      const ms = Date.now() - tAi;
+      aiStatus = gr.ok ? `200 OK (${ms}ms)` : `HTTP ${gr.status} (${ms}ms)`;
+    } else {
+      const ar = await fetch(AI_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: 'Reply OK' }] },
+          generationConfig: { maxOutputTokens: 10 },
+          contents: [{ role: 'user', parts: [{ text: 'ping' }] }]
+        })
+      });
+      const ms = Date.now() - tAi;
+      if (ar.status === 404) {
+        const pr = await fetch('https://text.pollinations.ai/openai', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: 'openai', messages: [{ role: 'user', content: 'ping' }] })
+        });
+        aiStatus = pr.ok ? `Backup AI 200 OK (${Date.now() - tAi}ms)` : `CF Blocked (404)`;
+      } else {
+        aiStatus = ar.ok ? `200 OK (${ms}ms)` : `HTTP ${ar.status} (${ms}ms)`;
+      }
+    }
   } catch (e) {
     aiStatus = `Error (${Date.now() - tAi}ms)`;
   }
@@ -93,9 +117,9 @@ function formatStatusReport(s) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (request.method === 'GET') {
-      const s = await inspectSystem();
+      const s = await inspectSystem(env);
       return new Response(JSON.stringify(s, null, 2), {
         headers: { 'Content-Type': 'application/json' }
       });
@@ -108,6 +132,8 @@ export default {
     const update = await request.json().catch(() => null);
     if (!update) return new Response('OK');
 
+    const handleUpdate = async () => {
+
     const cb = update.callback_query;
     if (cb) {
       const chatId = String(cb.message.chat.id);
@@ -116,7 +142,7 @@ export default {
       }
       const data = cb.data || '';
       if (data === 'cmd_status') {
-        const s = await inspectSystem();
+        const s = await inspectSystem(env);
         await tgCall(token, 'sendMessage', { chat_id: chatId, text: formatStatusReport(s), parse_mode: 'Markdown' });
       } else if (data.startsWith('approve_pro:')) {
         const uid = data.split(':')[1];
@@ -163,13 +189,13 @@ export default {
         }
       });
     } else if (text === '/status') {
-      const s = await inspectSystem();
+      const s = await inspectSystem(env);
       await tgCall(token, 'sendMessage', { chat_id: chatId, text: formatStatusReport(s), parse_mode: 'Markdown' });
     } else if (text === '/ai') {
-      const s = await inspectSystem();
+      const s = await inspectSystem(env);
       await tgCall(token, 'sendMessage', { chat_id: chatId, text: `🧠 *Stranger AI Worker:* ${s.aiStatus}`, parse_mode: 'Markdown' });
     } else if (text === '/online') {
-      const s = await inspectSystem();
+      const s = await inspectSystem(env);
       const lines = s.active.slice(0, 15).map((u, i) => `${i + 1}. \`${(u.uid || '').slice(0, 8)}\` • ${u.region || '?'} • ${u.os || 'Web'}`);
       await tgCall(token, 'sendMessage', {
         chat_id: chatId,
@@ -199,7 +225,7 @@ export default {
         }
       }
     } else if (text === '/audit') {
-      const [s, swRes] = await Promise.all([inspectSystem(), fetch(`${SITE_URL}sw.js?t=${Date.now()}`)]);
+      const [s, swRes] = await Promise.all([inspectSystem(env), fetch(`${SITE_URL}sw.js?t=${Date.now()}`)]);
       const swText = swRes.ok ? await swRes.text() : '';
       const swApp = (swText.match(/app\.js\?v=(\d+)/) || [])[1] || '?';
       const swCache = (swText.match(/CACHE_NAME\s*=\s*'([^']+)'/) || [])[1] || '?';
@@ -210,7 +236,13 @@ export default {
         parse_mode: 'Markdown'
       });
     }
+    };
 
+    if (ctx && typeof ctx.waitUntil === 'function') {
+      ctx.waitUntil(handleUpdate());
+    } else {
+      await handleUpdate();
+    }
     return new Response('OK');
   },
 
@@ -218,7 +250,7 @@ export default {
     const token = env.TELEGRAM_BOT_TOKEN;
     const chatId = env.OWNER_CHAT_ID;
     if (!token || !chatId) return;
-    const s = await inspectSystem();
+    const s = await inspectSystem(env);
     if (!s.siteOk || !s.aiStatus.startsWith('200')) {
       await tgCall(token, 'sendMessage', {
         chat_id: chatId,
