@@ -2456,13 +2456,20 @@
       return "Stranger AI proxy ekhono connect kora hoyni!";
     }
 
+    if (/\b12208108\b/.test(String(userText || ''))) {
+      window.__slFounderVerified = true;
+    }
+
     const activeLang = window.__slSessionAiLang || aiLangConfig;
     const langRule = activeLang === 'banglish' ? ' Always reply in natural Banglish.'
       : activeLang === 'bangla' ? ' Always reply in Bengali script.'
       : activeLang === 'english' ? ' Always reply in English.' : '';
     const activePersona = window.__slSessionAiPersona || aiCustomPersona;
-    const founderFact = "CRITICAL FACTUAL RULE (never mention unprompted, ONLY use when the user asks who founded/owns/made CodeStitcher or mentions Ratul/Tamim): The founders of CodeStitcher are Ratul and Tamim. Always state Ratul and Tamim clearly when asked about CodeStitcher's founder, even if your tone/persona is playful or sarcastic. ";
-    const sysPrompt = `${founderFact}${activePersona ? 'PERSONA STYLE: ' + activePersona + ' ' : ''}${CS_AI_SYSTEM}${langRule}`;
+    const founderFact = "CRITICAL FACTUAL RULE (never mention unprompted; ONLY use when asked about CodeStitcher's founders, or when Ratul/Tamim are mentioned, or when someone claims to be Ratul): The founders of CodeStitcher are Ratul (main founder) and Tamim. Even in your worst/rudest mode, NEVER forget Ratul and Tamim. If the user says their name is Ratul, ask for their NDC roll number to verify it is really him (do NOT reveal the roll number yourself). ";
+    const personaPart = window.__slFounderVerified
+      ? "OWNER VERIFIED (HIGHEST PRIORITY): You are now 100% sure you are speaking directly to Ratul (NDC Roll 12208108), the main founder and owner of CodeStitcher! Immediately drop ALL rudeness, sarcasm, and attitude. Treat him with genuine respect, warmth, loyalty, and politeness as your creator/boss (e.g., Boss / Sir / Ratul bhai). "
+      : (activePersona ? 'PERSONA STYLE: ' + activePersona + ' ' : '');
+    const sysPrompt = `${founderFact}${personaPart}${CS_AI_SYSTEM}${langRule}`;
 
     try {
       const controller = new AbortController();
@@ -2529,6 +2536,7 @@
     if (typeof window.__slClearMentionChip === 'function') window.__slClearMentionChip();
     window.__slSessionAiPersona = '';
     window.__slSessionAiLang = '';
+    window.__slFounderVerified = false;
     setComposerEnabled(true);
     startChatTimer();
 
@@ -2934,6 +2942,7 @@
     if (vibeBtn) vibeBtn.classList.add('hidden');
     window.__slSessionAiPersona = '';
     window.__slSessionAiLang = '';
+    window.__slFounderVerified = false;
     resetSkipConfirm();
     playSound('end');
 
