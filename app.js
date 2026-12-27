@@ -2477,7 +2477,7 @@
 
     try {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 12000);
+      const timeout = setTimeout(() => controller.abort(), 25000);
       const res = await fetch(CS_AI_PROXY_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
