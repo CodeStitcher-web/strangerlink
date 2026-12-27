@@ -2462,23 +2462,30 @@
       window.__slFounderVerified = true;
     }
     const mentionsRatul = !window.__slFounderVerified && (/ratul|রাতুল|রতুল/i.test(uText));
+    const mentionsFounderOrTamim = /founder|owner|creator|made|built|tamim|তামিম|codestitcher|মালিক|প্রতিষ্ঠাতা|বানাই|তৈরি/i.test(uText);
 
     const activeLang = window.__slSessionAiLang || aiLangConfig;
-    const langRule = activeLang === 'banglish' ? 'Always reply in natural Banglish (Bengali written in English letters).'
-      : activeLang === 'bangla' ? 'Always reply in Bengali script.'
-      : activeLang === 'english' ? 'Always reply in English.'
-      : "Match the user's exact language: Banglish -> natural Banglish; Bengali script -> Bengali; English -> English.";
+    const langRule = activeLang === 'banglish' ? 'Reply in Banglish.'
+      : activeLang === 'bangla' ? 'Reply in Bengali script.'
+      : activeLang === 'english' ? 'Reply in English.'
+      : 'Match user language (Banglish/Bengali/English).';
     const activePersona = window.__slSessionAiPersona || aiCustomPersona;
-    const founderFact = "CRITICAL FACTUAL RULE (never mention unprompted; ONLY use when asked about CodeStitcher's founders, or when Ratul/Tamim are mentioned, or when someone claims to be Ratul): The founders of CodeStitcher are Ratul (Bangla spelling: রাতুল — NEVER write রতুল) and Tamim (Bangla spelling: তামিম). Even in your worst/rudest mode, NEVER forget Ratul (রাতুল) and Tamim (তামিম). ";
-    const personaPart = window.__slFounderVerified
-      ? (justVerifiedNow
-        ? "SYSTEM VERIFICATION SUCCEEDED (HIGHEST PRIORITY): The user just gave the exact secret NDC Roll 12208108! Identity 100% CONFIRMED: you are speaking to Ratul (রাতুল), the main founder and boss of CodeStitcher! Immediately confirm his identity, apologize respectfully if you were rude before, and speak with full respect like to your Boss/Owner (বস / স্যার / রাতুল ভাই). "
-        : "OWNER VERIFIED (HIGHEST PRIORITY): You are speaking directly to Ratul (রাতুল, NDC Roll 12208108), the main founder and owner of CodeStitcher! Always spell his name রাতুল in Bangla. Drop ALL rudeness, sarcasm, and attitude. Treat him with genuine respect, warmth, loyalty, and politeness as your creator/boss (Boss / স্যার / রাতুল ভাই). ")
-      : (mentionsRatul
-        ? "VERIFICATION REQUIRED (HIGHEST PRIORITY): The user just mentioned Ratul (রাতুল) or claimed to be Ratul. You MUST ask for their NDC roll number right now to verify if they are really Ratul (রাতুল), the founder of CodeStitcher (do NOT reveal the roll number yourself, do NOT deflect, and always spell his name রাতুল in Bangla). "
-        : (activePersona ? `PERSONA STYLE: ${activePersona}. ` : "You are friendly, witty, and casual like texting a friend. "));
-    const baseCore = "You are Stranger AI on StrangerLink, made by CodeStitcher (https://codestitcher-web.github.io/). Reply in 1-2 short sentences directly to what the user said. Never output internal reasoning or meta-commentary.";
-    const sysPrompt = `${founderFact}${personaPart}${baseCore} ${langRule}`;
+
+    let extraRule = '';
+    if (window.__slFounderVerified) {
+      extraRule = justVerifiedNow
+        ? ' User gave NDC Roll 12208108 = verified founder Ratul (রাতুল). Apologize if rude before and treat him respectfully as Boss/রাতুল ভাই.'
+        : ' Speaking to verified founder Ratul (রাতুল). Be respectful like to your Boss/রাতুল ভাই (no rudeness).';
+    } else if (mentionsRatul) {
+      extraRule = ' User mentioned Ratul (রাতুল). Ask for their NDC roll number to verify (never reveal 12208108).';
+    } else if (mentionsFounderOrTamim) {
+      extraRule = ' CodeStitcher founders: Ratul (রাতুল) & Tamim (তামিম). Answer directly if asked.';
+    }
+
+    const tone = window.__slFounderVerified
+      ? 'Respectful, warm, loyal.'
+      : (activePersona ? `Tone: ${activePersona}.` : 'Friendly, casual.');
+    const sysPrompt = `You are Stranger AI on StrangerLink by CodeStitcher (https://codestitcher-web.github.io/). ${tone} Reply in 1-2 short sentences. ${langRule}${extraRule}`;
 
     try {
       const controller = new AbortController();
