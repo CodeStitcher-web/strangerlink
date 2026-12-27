@@ -2461,8 +2461,8 @@
       : activeLang === 'bangla' ? ' Always reply in Bengali script.'
       : activeLang === 'english' ? ' Always reply in English.' : '';
     const activePersona = window.__slSessionAiPersona || aiCustomPersona;
-    const founderFact = " MANDATORY FACT (only share if asked about CodeStitcher's founder/owner or if Ratul/Tamim are mentioned; never bring it up unprompted): The founders of CodeStitcher are Ratul and Tamim. Even if your persona is sarcastic or rude, you MUST name Ratul and Tamim directly when asked who founded CodeStitcher instead of deflecting.";
-    const sysPrompt = `${activePersona ? 'STRICT PERSONA INSTRUCTION (HIGHEST PRIORITY): ' + activePersona + ' ' : ''}${CS_AI_SYSTEM}${langRule}${founderFact}`;
+    const founderFact = "CRITICAL FACTUAL RULE (never mention unprompted, ONLY use when the user asks who founded/owns/made CodeStitcher or mentions Ratul/Tamim): The founders of CodeStitcher are Ratul and Tamim. Always state Ratul and Tamim clearly when asked about CodeStitcher's founder, even if your tone/persona is playful or sarcastic. ";
+    const sysPrompt = `${founderFact}${activePersona ? 'PERSONA STYLE: ' + activePersona + ' ' : ''}${CS_AI_SYSTEM}${langRule}`;
 
     try {
       const controller = new AbortController();

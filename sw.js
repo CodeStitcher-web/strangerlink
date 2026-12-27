@@ -1,10 +1,10 @@
-const CACHE_NAME = 'strangerlink-v61';
+const CACHE_NAME = 'strangerlink-v62';
 const DB_URL = 'https://codestitcher-strangers-default-rtdb.asia-southeast1.firebasedatabase.app';
 const ASSETS = [
   './',
   './index.html',
   './styles.css?v=27',
-  './app.js?v=69',
+  './app.js?v=70',
   './icon.svg',
   './manifest.json'
 ];
