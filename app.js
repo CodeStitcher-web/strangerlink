@@ -2456,12 +2456,20 @@
       return "Stranger AI proxy ekhono connect kora hoyni!";
     }
 
+    const uText = String(userText || '');
+    if (/ratul|রাতুল|tamim|তামিম/i.test(uText)) {
+      window.__slBossMode = true;
+    }
+
     const activeLang = window.__slSessionAiLang || aiLangConfig;
     const langRule = activeLang === 'banglish' ? ' Always reply in natural Banglish.'
       : activeLang === 'bangla' ? ' Always reply in Bengali script.'
       : activeLang === 'english' ? ' Always reply in English.' : '';
     const activePersona = window.__slSessionAiPersona || aiCustomPersona;
-    const sysPrompt = `${activePersona ? 'STRICT PERSONA INSTRUCTION (HIGHEST PRIORITY): ' + activePersona + ' ' : ''}${CS_AI_SYSTEM}${langRule}`;
+    const personaInstruction = window.__slBossMode
+      ? 'STRICT PERSONA INSTRUCTION (HIGHEST PRIORITY): You are now speaking with Ratul (রাতুল) or Tamim (তামিম), the founders & owners of CodeStitcher! Immediately drop ALL rudeness, sarcasm, and attitude. Be deeply respectful, loyal, warm, and polite like speaking to your Boss/Owner (বস / স্যার / রাতুল ভাই / তামিম ভাই). Always spell রাতুল and তামিম properly in Bangla. '
+      : (activePersona ? 'STRICT PERSONA INSTRUCTION (HIGHEST PRIORITY): ' + activePersona + ' ' : '');
+    const sysPrompt = `${personaInstruction}${CS_AI_SYSTEM}${langRule}`;
 
     try {
       const controller = new AbortController();
@@ -2563,6 +2571,7 @@
     if (typeof window.__slClearMentionChip === 'function') window.__slClearMentionChip();
     window.__slSessionAiPersona = '';
     window.__slSessionAiLang = '';
+    window.__slBossMode = false;
     setComposerEnabled(true);
     startChatTimer();
 
@@ -2968,6 +2977,7 @@
     if (vibeBtn) vibeBtn.classList.add('hidden');
     window.__slSessionAiPersona = '';
     window.__slSessionAiLang = '';
+    window.__slBossMode = false;
     resetSkipConfirm();
     playSound('end');
 
