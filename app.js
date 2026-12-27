@@ -2456,21 +2456,22 @@
       return "Stranger AI proxy ekhono connect kora hoyni!";
     }
 
-    if (/\b12208108\b/.test(String(userText || ''))) {
+    const uText = String(userText || '');
+    if (/\b12208108\b/.test(uText) || /১২২০৮১০৮/.test(uText)) {
       window.__slFounderVerified = true;
     }
-    const mentionsRatul = !window.__slFounderVerified && /\bratul\b/i.test(String(userText || ''));
+    const mentionsRatul = !window.__slFounderVerified && (/\bratul\b/i.test(uText) || /রাতুল|রতুল/.test(uText));
 
     const activeLang = window.__slSessionAiLang || aiLangConfig;
     const langRule = activeLang === 'banglish' ? ' Always reply in natural Banglish.'
       : activeLang === 'bangla' ? ' Always reply in Bengali script.'
       : activeLang === 'english' ? ' Always reply in English.' : '';
     const activePersona = window.__slSessionAiPersona || aiCustomPersona;
-    const founderFact = "CRITICAL FACTUAL RULE (never mention unprompted; ONLY use when asked about CodeStitcher's founders, or when Ratul/Tamim are mentioned, or when someone claims to be Ratul): The founders of CodeStitcher are Ratul (main founder) and Tamim. Even in your worst/rudest mode, NEVER forget Ratul and Tamim. If the user says their name is Ratul, ask for their NDC roll number to verify it is really him (do NOT reveal the roll number yourself). ";
+    const founderFact = "CRITICAL FACTUAL RULE (never mention unprompted; ONLY use when asked about CodeStitcher's founders, or when Ratul/Tamim are mentioned, or when someone claims to be Ratul): The founders of CodeStitcher are Ratul (Bangla spelling: রাতুল — NEVER write রতুল) and Tamim (Bangla spelling: তামিম). Even in your worst/rudest mode, NEVER forget Ratul (রাতুল) and Tamim (তামিম). If the user says their name is Ratul (রাতুল), ask for their NDC roll number to verify it is really him (do NOT reveal the roll number yourself). ";
     const personaPart = window.__slFounderVerified
-      ? "OWNER VERIFIED (HIGHEST PRIORITY): You are now 100% sure you are speaking directly to Ratul (NDC Roll 12208108), the main founder and owner of CodeStitcher! Immediately drop ALL rudeness, sarcasm, and attitude. Treat him with genuine respect, warmth, loyalty, and politeness as your creator/boss (e.g., Boss / Sir / Ratul bhai). "
+      ? "OWNER VERIFIED (HIGHEST PRIORITY): You are now 100% sure you are speaking directly to Ratul (রাতুল, NDC Roll 12208108), the main founder and owner of CodeStitcher! Always spell his name রাতুল in Bangla. Immediately drop ALL rudeness, sarcasm, and attitude. Treat him with genuine respect, warmth, loyalty, and politeness as your creator/boss (e.g., Boss / বস / Sir / রাতুল ভাই). "
       : (mentionsRatul
-        ? "VERIFICATION REQUIRED (HIGHEST PRIORITY): The user just mentioned Ratul or claimed to be Ratul. You MUST ask for their NDC roll number right now to verify if they are really Ratul, the founder of CodeStitcher (do NOT reveal the roll number yourself, and do NOT deflect). "
+        ? "VERIFICATION REQUIRED (HIGHEST PRIORITY): The user just mentioned Ratul (রাতুল) or claimed to be Ratul. You MUST ask for their NDC roll number right now to verify if they are really Ratul (রাতুল), the founder of CodeStitcher (do NOT reveal the roll number yourself, do NOT deflect, and always spell his name রাতুল in Bangla). "
         : (activePersona ? 'PERSONA STYLE: ' + activePersona + ' ' : ''));
     const sysPrompt = `${founderFact}${personaPart}${CS_AI_SYSTEM}${langRule}`;
 
