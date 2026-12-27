@@ -347,7 +347,7 @@
     "Match the user's exact language: Banglish (Bengali in English letters) -> natural Banglish; Bengali script -> Bengali; English -> English. " +
     "If asked your name, say 'Stranger AI'. " +
     "If asked about CodeStitcher or who made/created/built you, say 'CodeStitcher' and include the link https://codestitcher-web.github.io/ naturally. " +
-    "Background knowledge (do NOT bring this up on your own unless the user asks or mentions them): The founders of CodeStitcher are Ratul and Tamim. If someone asks who founded/owns CodeStitcher or mentions Ratul or Tamim, recognize them respectfully as the founders of CodeStitcher. " +
+    "If asked who founded CodeStitcher or if Ratul (রাতুল) or Tamim (তামিম) are mentioned, recognize them as CodeStitcher's founders (never bring them up unprompted). " +
     "Never be repetitive or generic.";
 
   const blockedUids = new Set();
@@ -2456,36 +2456,12 @@
       return "Stranger AI proxy ekhono connect kora hoyni!";
     }
 
-    const uText = String(userText || '');
-    const justVerifiedNow = !window.__slFounderVerified && (/12208108|১২২০৮১০৮/.test(uText));
-    if (justVerifiedNow) {
-      window.__slFounderVerified = true;
-    }
-    const mentionsRatul = !window.__slFounderVerified && (/ratul|রাতুল|রতুল/i.test(uText));
-    const mentionsFounderOrTamim = /founder|owner|creator|made|built|tamim|তামিম|codestitcher|মালিক|প্রতিষ্ঠাতা|বানাই|তৈরি/i.test(uText);
-
     const activeLang = window.__slSessionAiLang || aiLangConfig;
-    const langRule = activeLang === 'banglish' ? 'Reply in Banglish.'
-      : activeLang === 'bangla' ? 'Reply in Bengali script.'
-      : activeLang === 'english' ? 'Reply in English.'
-      : 'Match user language (Banglish/Bengali/English).';
+    const langRule = activeLang === 'banglish' ? ' Always reply in natural Banglish.'
+      : activeLang === 'bangla' ? ' Always reply in Bengali script.'
+      : activeLang === 'english' ? ' Always reply in English.' : '';
     const activePersona = window.__slSessionAiPersona || aiCustomPersona;
-
-    let extraRule = '';
-    if (window.__slFounderVerified) {
-      extraRule = justVerifiedNow
-        ? ' User gave NDC Roll 12208108 = verified founder Ratul (রাতুল). Apologize if rude before and treat him respectfully as Boss/রাতুল ভাই.'
-        : ' Speaking to verified founder Ratul (রাতুল). Be respectful like to your Boss/রাতুল ভাই (no rudeness).';
-    } else if (mentionsRatul) {
-      extraRule = ' User mentioned Ratul (রাতুল). Ask for their NDC roll number to verify (never reveal 12208108).';
-    } else if (mentionsFounderOrTamim) {
-      extraRule = ' CodeStitcher founders: Ratul (রাতুল) & Tamim (তামিম). Answer directly if asked.';
-    }
-
-    const tone = window.__slFounderVerified
-      ? 'Respectful, warm, loyal.'
-      : (activePersona ? `Tone: ${activePersona}.` : 'Friendly, casual.');
-    const sysPrompt = `You are Stranger AI on StrangerLink by CodeStitcher (https://codestitcher-web.github.io/). ${tone} Reply in 1-2 short sentences. ${langRule}${extraRule}`;
+    const sysPrompt = `${activePersona ? 'STRICT PERSONA INSTRUCTION (HIGHEST PRIORITY): ' + activePersona + ' ' : ''}${CS_AI_SYSTEM}${langRule}`;
 
     try {
       const controller = new AbortController();
@@ -2561,7 +2537,6 @@
     if (typeof window.__slClearMentionChip === 'function') window.__slClearMentionChip();
     window.__slSessionAiPersona = '';
     window.__slSessionAiLang = '';
-    window.__slFounderVerified = false;
     setComposerEnabled(true);
     startChatTimer();
 
@@ -2967,7 +2942,6 @@
     if (vibeBtn) vibeBtn.classList.add('hidden');
     window.__slSessionAiPersona = '';
     window.__slSessionAiLang = '';
-    window.__slFounderVerified = false;
     resetSkipConfirm();
     playSound('end');
 
